@@ -35,6 +35,12 @@ func run(c config) {
 			)
 
 		case kindVolume:
+			// Event-driven via the pulse socket when available,
+			// otherwise poll wpctl at the configured interval.
+			if w := watchVolume(c.Volume.Settings); w != nil {
+				go live(k, updates, w)
+				continue
+			}
 			go poll(
 				k,
 				updates,
@@ -165,9 +171,9 @@ func configDefault() config {
 			},
 		},
 		Volume: withInterval[argsVolume]{
-			Interval: duration(200 * time.Millisecond),
+			Interval: duration(200 * time.Millisecond), // only used by wpctl
 			Settings: argsVolume{
-				Backend: backendPipewire,
+				Backend: backendVolumeAuto,
 			},
 		},
 		Fans: withInterval[argsFans]{

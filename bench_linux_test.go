@@ -35,10 +35,12 @@ import (
 	"time"
 )
 
-// losConfigJSON mirrors dwmbarConfig in los modules/homev4/sway/dwmbar.nix.
+// losConfigJSON mirrors dwmbarConfig in los modules/homev4/sway/dwmbar.nix,
+// with the volume backend switched from "pipewire" (wpctl) to "pulseaudio"
+// (pulse socket, served by pipewire-pulse on los).
 const losConfigJSON = `{
   "clock":        {"interval": "1s",    "settings": {"layout": "Monday, Jan 02 > 15:04"}},
-  "volume":       {"interval": "200ms", "settings": {"backend": "pipewire"}},
+  "volume":       {"interval": "200ms", "settings": {"backend": "pulseaudio"}},
   "fans":         {"interval": "1s",    "settings": {"cache": true, "limit": 2}},
   "temperatures": {"interval": "5s",    "settings": {"cache": true, "merge": true}},
   "battery":      {"interval": "5s",    "settings": {"cache": true}},
@@ -80,12 +82,24 @@ func benchPoller[T fmt.Stringer](b *testing.B, p poller[T]) {
 func BenchmarkPoller(b *testing.B) {
 	c := losConfig(b)
 	b.Run("clock", func(b *testing.B) { benchPoller(b, pollClock(c.Clock.Settings)) })
-	b.Run("volume", func(b *testing.B) { benchPoller(b, pollVolume(c.Volume.Settings)) })
+	b.Run("volume", func(b *testing.B) { benchPoller(b, pollVolume(c.Volume.Settings)) }) // wpctl
+	b.Run("volume-pulse", benchVolumePulse)
 	b.Run("fans", func(b *testing.B) { benchPoller(b, pollFans(c.Fans.Settings)) })
 	b.Run("temperatures", func(b *testing.B) { benchPoller(b, pollTemperatures(c.Temperatures.Settings)) })
 	b.Run("battery", func(b *testing.B) { benchPoller(b, pollBattery(c.Battery.Settings)) })
 	b.Run("brightness", func(b *testing.B) { benchPoller(b, pollBrightness(c.Brightness.Settings)) })
 	b.Run("wifi", func(b *testing.B) { benchPoller(b, pollWifi(c.Wifi.Settings)) })
+}
+
+// benchVolumePulse measures one volume query over an open pulse connection,
+// which is what the pulse watcher does per sink/server event.
+func benchVolumePulse(b *testing.B) {
+	c, conn, err := connectPulse()
+	if err != nil {
+		b.Skipf("pulse server unavailable on this host: %v", err)
+	}
+	defer conn.Close()
+	benchPoller(b, func() (volume, error) { return getVolumePulse(c) })
 }
 
 // BenchmarkRender measures the main loop's per-update work:

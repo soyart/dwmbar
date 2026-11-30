@@ -9,6 +9,19 @@ and forks much less children when poll intervals match.
 
 However, it consumers more *idle* memory than the shell version.
 
+## Volume backends
+
+`volume.settings.backend` picks how volume is read:
+
+- `pulseaudio`: event-driven over the PulseAudio native socket
+  (`$XDG_RUNTIME_DIR/pulse/native`, or `PULSE_SERVER`). Works with PulseAudio and with
+  PipeWire's pulse server (pipewire-pulse, e.g. NixOS `services.pipewire.pulse.enable`).
+  dwmbar keeps one connection open and re-reads the volume only when a sink or the default
+  sink changes, plus a 30s heartbeat. `volume.interval` is not used.
+- `pipewire`: runs `wpctl get-volume` every `volume.interval`.
+- `auto` (default, or empty): `pulseaudio` if the socket is reachable at startup,
+  otherwise `pipewire`.
+
 ## Benchmarks (Linux only)
 
 `bench_linux_test.go` runs with the los config (`modules/homev4/sway/dwmbar.nix`).
