@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"strconv"
 
-	"dwmbar/bar"
+	"dwmbar"
 )
 
 type brightness struct {
@@ -21,16 +21,16 @@ func (b brightness) String() string {
 	return fmt.Sprintf("bright: %.0f%%", float64(b.value)/float64(b.max)*100.0)
 }
 
-func NewPoller(args Args) bar.Poller[brightness] {
+func NewGetter(args Args) dwmbar.Getter[brightness] {
 	const pattern = "/sys/class/backlight/*"
 	if args.Cache {
-		path := bar.FindFirstMatch(pattern)
+		path := dwmbar.FindFirstMatch(pattern)
 		return func() (brightness, error) {
 			return getBrightness(path)
 		}
 	}
 	return func() (brightness, error) {
-		path := bar.FindFirstMatch(pattern)
+		path := dwmbar.FindFirstMatch(pattern)
 		return getBrightness(path)
 	}
 }
@@ -39,11 +39,11 @@ func getBrightness(path string) (brightness, error) {
 	if path == "" {
 		return brightness{}, fmt.Errorf("empty brightness path")
 	}
-	valueState := bar.ReadFile(filepath.Join(path, "brightness"))
+	valueState := dwmbar.ReadFile(filepath.Join(path, "brightness"))
 	if valueState == "" {
 		return brightness{}, fmt.Errorf("valueState is empty")
 	}
-	maxState := bar.ReadFile(filepath.Join(path, "max_brightness"))
+	maxState := dwmbar.ReadFile(filepath.Join(path, "max_brightness"))
 	if maxState == "" {
 		return brightness{}, fmt.Errorf("maxState is empty")
 	}

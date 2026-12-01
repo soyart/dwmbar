@@ -8,7 +8,8 @@ import (
 	"path/filepath"
 	"time"
 
-	"dwmbar/bar"
+	"dwmbar"
+
 	"dwmbar/battery"
 	"dwmbar/brightness"
 	"dwmbar/clock"
@@ -37,8 +38,8 @@ type WithInterval[T any] struct {
 	Settings T        `json:"settings"`
 }
 
-func (c Config) DisplayOrder() []bar.Kind {
-	return bar.KindsFromStrings(c.Fields)
+func (c Config) DisplayOrder() []dwmbar.Kind {
+	return dwmbar.KindsFromStrings(c.Fields)
 }
 
 // duration wraps time.duration with flexible JSON unmarshaling.
@@ -99,10 +100,10 @@ func NewDefaultConfig(home string) (Config, error) {
 
 func overrideEmpty(conf Config) Config {
 	if conf.Title == "" {
-		conf.Title = bar.UsernameAtHost()
+		conf.Title = dwmbar.UsernameAtHost()
 	}
 	if len(conf.Fields) == 0 {
-		all := bar.Kinds()
+		all := dwmbar.Kinds()
 		conf.Fields = make([]string, len(all))
 		for i := range all {
 			conf.Fields[i] = all[i].String()
@@ -113,10 +114,10 @@ func overrideEmpty(conf Config) Config {
 
 func configDefault() Config {
 	return Config{
-		Title: bar.UsernameAtHost(),
+		Title: dwmbar.UsernameAtHost(),
 		Fields: func() []string {
-			all := bar.Kinds()
-			return bar.KindStrings(all[:])
+			all := dwmbar.Kinds()
+			return dwmbar.KindStrings(all[:])
 		}(),
 		Clock: WithInterval[clock.Args]{
 			Interval: duration(1 * time.Second),

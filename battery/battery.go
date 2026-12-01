@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	"dwmbar/bar"
+	"dwmbar"
 )
 
 type battery struct {
@@ -26,16 +26,16 @@ func (b battery) String() string {
 	return fmt.Sprintf("battery(%s): %d%%", b.status, b.percentage)
 }
 
-func NewPoller(args Args) bar.Poller[battery] {
+func NewGetter(args Args) dwmbar.Getter[battery] {
 	const pattern = "/sys/class/power_supply/BAT*"
 	if args.Cache {
-		cachedPath := bar.FindFirstMatch(pattern)
+		cachedPath := dwmbar.FindFirstMatch(pattern)
 		return func() (battery, error) {
 			return getBattery(cachedPath)
 		}
 	}
 	return func() (battery, error) {
-		path := bar.FindFirstMatch(pattern)
+		path := dwmbar.FindFirstMatch(pattern)
 		return getBattery(path)
 	}
 }
@@ -44,12 +44,12 @@ func getBattery(path string) (battery, error) {
 	if path == "" {
 		return battery{}, errors.New("empty battery path")
 	}
-	capacityState := bar.ReadFile(filepath.Join(path, "capacity"))
+	capacityState := dwmbar.ReadFile(filepath.Join(path, "capacity"))
 	percent, err := strconv.ParseInt(capacityState, 10, 32)
 	if err != nil {
 		return battery{}, err
 	}
-	statusState := bar.ReadFile(filepath.Join(path, "status"))
+	statusState := dwmbar.ReadFile(filepath.Join(path, "status"))
 	return battery{
 		percentage: uint(percent),
 		status:     strings.ToLower(statusState),

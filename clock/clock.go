@@ -3,7 +3,7 @@ package clock
 import (
 	"time"
 
-	"dwmbar/bar"
+	"dwmbar"
 )
 
 const LayoutDefault = "Monday, Jan 02 > 15:04"
@@ -21,7 +21,7 @@ func (c clock) String() string {
 	return c.now.Format(c.layout)
 }
 
-func NewPoller(args Args) bar.Poller[clock] {
+func NewGetter(args Args) dwmbar.Getter[clock] {
 	layout := args.Layout
 	if layout == "" {
 		layout = LayoutDefault

@@ -1,4 +1,4 @@
-package main
+package dwmbar
 
 import (
 	"fmt"
@@ -8,108 +8,124 @@ import (
 	"time"
 )
 
-// kind is our enum for field types
-type kind int
+// Kind is our enum for field types
+type Kind int
 
 const (
-	kindClock kind = iota + 1
-	kindVolume
-	kindFans
-	kindBattery
-	kindBrightness
-	kindTemperatures
-	kindWifi
+	KindClock Kind = iota + 1
+	KindVolume
+	KindFans
+	KindBattery
+	KindBrightness
+	KindTemperatures
+	KindWifi
 )
 
-// kinds returns all supported kinds in display order (matching bar.String)
-func kinds() [7]kind {
-	return [7]kind{
-		kindVolume,
-		kindBrightness,
-		kindFans,
-		kindTemperatures,
-		kindWifi,
-		kindBattery,
-		kindClock,
+// Field represents a state, identified by kind, and has a value and an error.
+// Field is displayed as Value.String() or err.Error() if Err is not nil.
+type Field struct {
+	Kind  Kind
+	Value fmt.Stringer
+	Err   error
+}
+
+type States []Field // actual values display
+
+// Bar defines the status Bar current states
+type Bar struct {
+	Title  string
+	Values States
+}
+
+// Getter is any simple function that returns a stringer.
+// The function is called at interval by [Poll].
+type Getter[T fmt.Stringer] func() (T, error)
+
+// Watcher is a function that sends live updates to a channel.
+// The Watcher owns its lifecycle and sends [Result] updates.
+//
+// Unlike [Getter], watchers subscribe to and react to external events (e.g., D-Bus signals).
+type Watcher[T fmt.Stringer] func(chan<- Result[T])
+
+// Result is used to match [Getter] return value to Watcher data stream
+type Result[T any] struct {
+	Value T
+	Err   error
+}
+
+// Kinds returns all supported Kinds in display order (matching bar.String)
+func Kinds() [7]Kind {
+	return [7]Kind{
+		KindVolume,
+		KindBrightness,
+		KindFans,
+		KindTemperatures,
+		KindWifi,
+		KindBattery,
+		KindClock,
 	}
 }
 
-func (k kind) String() string {
+func (k Kind) String() string {
 	switch k {
-	case kindClock:
+	case KindClock:
 		return "time"
-	case kindVolume:
+	case KindVolume:
 		return "volume"
-	case kindFans:
+	case KindFans:
 		return "fans"
-	case kindBattery:
+	case KindBattery:
 		return "battery"
-	case kindBrightness:
+	case KindBrightness:
 		return "brightness"
-	case kindTemperatures:
+	case KindTemperatures:
 		return "temperature"
-	case kindWifi:
+	case KindWifi:
 		return "wifi"
 	}
 	panic("uncaught kind=" + fmt.Sprintf("%d", k))
 }
 
-// field represents a state, identified by kind, and has a value and an error.
-// field is displayed as value.String() or err.Error() if err is not nil.
-type field struct {
-	kind  kind
-	value fmt.Stringer
-	err   error
-}
-
 // String returns the display string representation of f
-func (f field) String() string {
-	if f.kind == 0 {
-		empty := field{}
+func (f Field) String() string {
+	if f.Kind == 0 {
+		empty := Field{}
 		if f != empty {
-			err := fmt.Errorf("unexpected kind==0 from non-empty field: value=%v, err=%v", f.value, f.err)
+			err := fmt.Errorf("unexpected kind==0 from non-empty field: value=%v, err=%v", f.Value, f.Err)
 			panic(err.Error())
 		}
 		return "initializing ..."
 	}
-	if f.err != nil {
-		return fmt.Sprintf("%s: %s", f.kind.String(), f.err.Error())
+	if f.Err != nil {
+		return fmt.Sprintf("%s: %s", f.Kind.String(), f.Err.Error())
 	}
-	if f.value == nil {
-		return fmt.Sprintf("%s: null", f.kind.String())
+	if f.Value == nil {
+		return fmt.Sprintf("%s: null", f.Kind.String())
 	}
-	return f.value.String()
+	return f.Value.String()
 }
 
-type states []field // actual values display
-
-func (s states) set(data field) {
+func (s States) Set(data Field) {
 	for i := range s {
-		if data.kind == s[i].kind {
+		if data.Kind == s[i].Kind {
 			s[i] = data
 			return
 		}
 	}
 }
 
-func newStates(display []kind) states {
-	s := make([]field, len(display))
+func NewStates(display []Kind) States {
+	s := make([]Field, len(display))
 	for i := range s {
-		s[i].kind = display[i]
+		s[i].Kind = display[i]
 	}
 	return s
 }
 
-// bar defines the status bar current states
-type bar struct {
-	title  string
-	values states
-}
-
-func (b bar) String() string {
+func (b Bar) String() string {
 	var s strings.Builder
-	s.WriteString(b.title)
-	for _, f := range b.values {
+	s.WriteString(b.Title)
+	for _, f := range b.Values {
 		s.WriteString(" | ")
 		s.WriteString(f.String())
 	}
@@ -117,29 +133,12 @@ func (b bar) String() string {
 	return s.String()
 }
 
-// poller is any simple function that returns a stringer.
-// The function is called at interval by [poll].
-//
-// The return value is mapped to string via its method T.String,
-// and the string is used as display value in our status bar.
-type poller[T fmt.Stringer] func() (T, error)
-
-// watcher is a function that sends live updates to a channel.
-// The watcher owns its lifecycle and sends result[T] updates.
-// Unlike pollers, watchers react to external events (e.g., D-Bus signals).
-type watcher[T fmt.Stringer] func(chan<- result[T])
-
-type result[T any] struct {
-	value T
-	err   error
-}
-
-// poll uses poller p to poll T at some interval, then wraps T
+// Poll uses getter to Poll T at some interval, then wraps T
 // with [field] and sends the field through channel c
-func poll[T fmt.Stringer](
-	k kind,
-	c chan<- field,
-	p poller[T],
+func Poll[T fmt.Stringer](
+	k Kind,
+	c chan<- Field,
+	g Getter[T],
 	interval time.Duration,
 ) {
 	if interval == 0 {
@@ -148,11 +147,11 @@ func poll[T fmt.Stringer](
 
 	var last string
 	for {
-		result, err := p()
+		result, err := g()
 		if err != nil {
-			c <- field{
-				kind: k,
-				err:  err,
+			c <- Field{
+				Kind: k,
+				Err:  err,
 			}
 			last = err.Error()
 			time.Sleep(interval)
@@ -160,9 +159,9 @@ func poll[T fmt.Stringer](
 		}
 		s := result.String()
 		if s != last {
-			c <- field{
-				kind:  k,
-				value: result,
+			c <- Field{
+				Kind:  k,
+				Value: result,
 			}
 			last = s
 		}
@@ -170,39 +169,39 @@ func poll[T fmt.Stringer](
 	}
 }
 
-// live runs a watcher and forwards its results to the main status channel.
-// The watcher only knows about its own type T, not kind or [field].
-// Deduplication is handled here, same as poll.
-func live[T fmt.Stringer](
-	k kind,
-	c chan<- field,
-	w watcher[T],
+// Live runs a watcher and forwards its results to the main status channel.
+// The watcher only knows about its own type T, not [Kind] or [Field].
+// Deduplication is handled here, same as [Poll].
+func Live[T fmt.Stringer](
+	k Kind,
+	c chan<- Field,
+	w Watcher[T],
 ) {
-	updates := make(chan result[T], 1)
+	updates := make(chan Result[T], 1)
 	go w(updates)
 
 	var last string
 	for r := range updates {
-		if r.err != nil {
-			c <- field{
-				kind: k,
-				err:  r.err,
+		if r.Err != nil {
+			c <- Field{
+				Kind: k,
+				Err:  r.Err,
 			}
-			last = r.err.Error()
+			last = r.Err.Error()
 			continue
 		}
-		s := r.value.String()
+		s := r.Value.String()
 		if s != last {
-			c <- field{
-				kind:  k,
-				value: r.value,
+			c <- Field{
+				Kind:  k,
+				Value: r.Value,
 			}
 			last = s
 		}
 	}
 }
 
-func usernameAtHost() string {
+func UsernameAtHost() string {
 	if len(os.Args) > 1 && os.Args[1] != "" {
 		return os.Args[1]
 	}
@@ -217,7 +216,7 @@ func usernameAtHost() string {
 	return fmt.Sprintf("%s@%s", user, host)
 }
 
-func readFile(path string) string {
+func ReadFile(path string) string {
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return ""
@@ -225,7 +224,7 @@ func readFile(path string) string {
 	return strings.TrimSpace(string(data))
 }
 
-func findFirstMatch(pattern string) string {
+func FindFirstMatch(pattern string) string {
 	matches, err := filepath.Glob(pattern)
 	if err != nil || len(matches) == 0 {
 		return ""
@@ -233,7 +232,7 @@ func findFirstMatch(pattern string) string {
 	return matches[0]
 }
 
-func findAllMatches(pattern string) []string {
+func FindAllMatches(pattern string) []string {
 	matches, err := filepath.Glob(pattern)
 	if err != nil {
 		return nil
@@ -241,27 +240,27 @@ func findAllMatches(pattern string) []string {
 	return matches
 }
 
-func kindFromString(s string) kind {
-	for _, k := range kinds() {
-		if s == k.String() {
-			return k
-		}
-	}
-	panic("unknown kind string: " + s)
-}
-
-func kindsFromStrings(names []string) []kind {
-	result := make([]kind, len(names))
+func KindsFromStrings(names []string) []Kind {
+	result := make([]Kind, len(names))
 	for i := range names {
 		result[i] = kindFromString(names[i])
 	}
 	return result
 }
 
-func kindStrings(kinds []kind) []string {
+func KindStrings(kinds []Kind) []string {
 	results := make([]string, len(kinds))
 	for i := range kinds {
 		results[i] = kinds[i].String()
 	}
 	return results
+}
+
+func kindFromString(s string) Kind {
+	for _, k := range Kinds() {
+		if s == k.String() {
+			return k
+		}
+	}
+	panic("unknown kind string: " + s)
 }

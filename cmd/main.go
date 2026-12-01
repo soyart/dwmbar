@@ -3,7 +3,8 @@ package main
 import (
 	"os"
 
-	"dwmbar/bar"
+	"dwmbar"
+
 	"dwmbar/battery"
 	"dwmbar/brightness"
 	"dwmbar/clock"
@@ -28,69 +29,69 @@ func main() {
 
 func run(c config.Config) {
 	display := c.DisplayOrder()
-	updates := make(chan bar.Field, len(display)+1)
+	updates := make(chan dwmbar.Field, len(display)+1)
 	for _, k := range display {
 		switch k {
-		case bar.KindClock:
-			go bar.Poll(
+		case dwmbar.KindClock:
+			go dwmbar.Poll(
 				k,
 				updates,
-				clock.NewPoller(c.Clock.Settings),
+				clock.NewGetter(c.Clock.Settings),
 				c.Clock.Interval.Duration(),
 			)
 
-		case bar.KindVolume:
-			go bar.Poll(
+		case dwmbar.KindVolume:
+			go dwmbar.Poll(
 				k,
 				updates,
-				volume.NewPoller(c.Volume.Settings),
+				volume.NewGetter(c.Volume.Settings),
 				c.Volume.Interval.Duration(),
 			)
 
-		case bar.KindFans:
-			go bar.Poll(
+		case dwmbar.KindFans:
+			go dwmbar.Poll(
 				k,
 				updates,
-				fans.NewPoller(c.Fans.Settings),
+				fans.NewGetter(c.Fans.Settings),
 				c.Fans.Interval.Duration(),
 			)
 
-		case bar.KindBattery:
-			go bar.Poll(
+		case dwmbar.KindBattery:
+			go dwmbar.Poll(
 				k,
 				updates,
-				battery.NewPoller(c.Battery.Settings),
+				battery.NewGetter(c.Battery.Settings),
 				c.Battery.Interval.Duration(),
 			)
 
-		case bar.KindBrightness:
-			go bar.Poll(
+		case dwmbar.KindBrightness:
+			go dwmbar.Poll(
 				k,
 				updates,
-				brightness.NewPoller(c.Brightness.Settings),
+				brightness.NewGetter(c.Brightness.Settings),
 				c.Brightness.Interval.Duration(),
 			)
 
-		case bar.KindTemperatures:
-			go bar.Poll(
+		case dwmbar.KindTemperatures:
+			go dwmbar.Poll(
 				k,
 				updates,
-				temperatures.NewPoller(c.Temperatures.Settings),
+				temperatures.NewGetter(c.Temperatures.Settings),
 				c.Temperatures.Interval.Duration(),
 			)
 
-		case bar.KindWifi:
+		case dwmbar.KindWifi:
 			// Real-time wifi status
-			go bar.Live(
+			go dwmbar.Live(
 				k,
 				updates,
 				wifi.NewWatcher(c.Wifi.Settings),
 			)
 			// Backup interval poller to fallback to
-			go bar.Poll(
+			go dwmbar.Poll(
 				k,
 				updates,
-				wifi.NewPoller(c.Wifi.Settings),
+				wifi.NewGetter(c.Wifi.Settings),
 				c.Wifi.Interval.Duration(),
 			)
 		}
@@ -98,9 +99,9 @@ func run(c config.Config) {
 
 	// Only print when new change arrives
 	// We test string for equality
-	b := bar.Bar{
+	b := dwmbar.Bar{
 		Title:  c.Title,
-		Values: bar.NewStates(display),
+		Values: dwmbar.NewStates(display),
 	}
 	lastOutput := ""
 	for update := range updates {
