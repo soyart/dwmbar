@@ -42,6 +42,8 @@ func (c Config) DisplayOrder() []dwmbar.Kind {
 	return dwmbar.KindsFromStrings(c.Fields)
 }
 
+func (c Config) ShouldReload(another Config) bool { return true }
+
 // duration wraps time.duration with flexible JSON unmarshaling.
 // Accepts: "1s", "500ms", "5m" (Go duration strings) or numbers (seconds).
 type duration time.Duration

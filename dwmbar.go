@@ -1,6 +1,7 @@
 package dwmbar
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -46,6 +47,8 @@ type Getter[T fmt.Stringer] func() (T, error)
 //
 // Unlike [Getter], watchers subscribe to and react to external events (e.g., D-Bus signals).
 type Watcher[T fmt.Stringer] func(chan<- Result[T])
+
+type WatcherV2[T fmt.Stringer] func(context.Context, chan<- Result[T])
 
 // Result is used to match [Getter] return value to Watcher data stream
 type Result[T any] struct {
