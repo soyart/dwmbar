@@ -1,0 +1,57 @@
+package battery
+
+import (
+	"errors"
+	"fmt"
+	"path/filepath"
+	"strconv"
+	"strings"
+
+	"dwmbar/bar"
+)
+
+type battery struct {
+	percentage uint
+	status     string
+}
+
+type Args struct {
+	Cache bool `json:"cache"`
+}
+
+func (b battery) String() string {
+	if b.status == "" {
+		return fmt.Sprintf("battery(unknown): %d%%", b.percentage)
+	}
+	return fmt.Sprintf("battery(%s): %d%%", b.status, b.percentage)
+}
+
+func NewPoller(args Args) bar.Poller[battery] {
+	const pattern = "/sys/class/power_supply/BAT*"
+	if args.Cache {
+		cachedPath := bar.FindFirstMatch(pattern)
+		return func() (battery, error) {
+			return getBattery(cachedPath)
+		}
+	}
+	return func() (battery, error) {
+		path := bar.FindFirstMatch(pattern)
+		return getBattery(path)
+	}
+}
+
+func getBattery(path string) (battery, error) {
+	if path == "" {
+		return battery{}, errors.New("empty battery path")
+	}
+	capacityState := bar.ReadFile(filepath.Join(path, "capacity"))
+	percent, err := strconv.ParseInt(capacityState, 10, 32)
+	if err != nil {
+		return battery{}, err
+	}
+	statusState := bar.ReadFile(filepath.Join(path, "status"))
+	return battery{
+		percentage: uint(percent),
+		status:     strings.ToLower(statusState),
+	}, nil
+}
