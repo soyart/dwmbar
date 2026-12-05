@@ -29,15 +29,15 @@ func (f fans) String() string {
 	return result.String()
 }
 
-func NewGetter(args Args) dwmbar.Getter[fans] {
+func NewGetter(args Args) dwmbar.Getter {
 	const pattern = "/sys/class/hwmon/hwmon*/fan*_input"
 	if args.Cache {
 		cachedPaths := dwmbar.FindAllMatches(pattern)
-		return func() (fans, error) {
+		return func() (fmt.Stringer, error) {
 			return getFans(cachedPaths, args.Limit)
 		}
 	}
-	return func() (fans, error) {
+	return func() (fmt.Stringer, error) {
 		cachedPaths := dwmbar.FindAllMatches(pattern)
 		return getFans(cachedPaths, args.Limit)
 	}

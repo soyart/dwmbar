@@ -32,7 +32,7 @@ func (w wifi) String() string {
 	return fmt.Sprintf("wifi(%s): %s", w.iface, w.ssid)
 }
 
-func NewGetter(args Args) dwmbar.Getter[wifi] {
+func NewGetter(args Args) dwmbar.Getter {
 	switch args.Backend {
 	case BackendIwd:
 		return getWifiIwd
@@ -291,7 +291,7 @@ func extractSSIDFromPath(path string) string {
 	return "unknown"
 }
 
-func getWifiAuto() (wifi, error) {
+func getWifiAuto() (fmt.Stringer, error) {
 	result, err := getWifiIwd()
 	if err == nil {
 		return result, nil
@@ -299,7 +299,7 @@ func getWifiAuto() (wifi, error) {
 	return getWifiNetworkManager()
 }
 
-func getWifiIwd() (wifi, error) {
+func getWifiIwd() (fmt.Stringer, error) {
 	conn, err := dbus.ConnectSystemBus()
 	if err != nil {
 		return wifi{}, fmt.Errorf("system bus: %w", err)
@@ -308,7 +308,7 @@ func getWifiIwd() (wifi, error) {
 	return getWifiIwdWithConn(conn)
 }
 
-func getWifiNetworkManager() (wifi, error) {
+func getWifiNetworkManager() (fmt.Stringer, error) {
 	conn, err := dbus.ConnectSystemBus()
 	if err != nil {
 		return wifi{}, fmt.Errorf("system bus: %w", err)

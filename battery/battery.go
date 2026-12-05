@@ -26,15 +26,15 @@ func (b battery) String() string {
 	return fmt.Sprintf("battery(%s): %d%%", b.status, b.percentage)
 }
 
-func NewGetter(args Args) dwmbar.Getter[battery] {
+func NewGetter(args Args) dwmbar.Getter {
 	const pattern = "/sys/class/power_supply/BAT*"
 	if args.Cache {
 		cachedPath := dwmbar.FindFirstMatch(pattern)
-		return func() (battery, error) {
+		return func() (fmt.Stringer, error) {
 			return getBattery(cachedPath)
 		}
 	}
-	return func() (battery, error) {
+	return func() (fmt.Stringer, error) {
 		path := dwmbar.FindFirstMatch(pattern)
 		return getBattery(path)
 	}

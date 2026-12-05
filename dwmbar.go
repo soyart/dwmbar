@@ -39,7 +39,7 @@ type Bar struct {
 
 // Getter is any simple function that returns a stringer.
 // The function is called at interval by [Poll].
-type Getter[T fmt.Stringer] func() (T, error)
+type Getter func() (fmt.Stringer, error)
 
 // Watcher is a function that sends live updates to a channel.
 // The Watcher owns its lifecycle and sends [Result] updates.
@@ -135,10 +135,10 @@ func (b Bar) String() string {
 
 // Poll uses getter to Poll T at some interval, then wraps T
 // with [field] and sends the field through channel c
-func Poll[T fmt.Stringer](
+func Poll(
 	k Kind,
 	c chan<- Field,
-	g Getter[T],
+	g Getter,
 	interval time.Duration,
 ) {
 	if interval == 0 {

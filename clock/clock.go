@@ -1,6 +1,7 @@
 package clock
 
 import (
+	"fmt"
 	"time"
 
 	"dwmbar"
@@ -21,12 +22,12 @@ func (c clock) String() string {
 	return c.now.Format(c.layout)
 }
 
-func NewGetter(args Args) dwmbar.Getter[clock] {
+func NewGetter(args Args) dwmbar.Getter {
 	layout := args.Layout
 	if layout == "" {
 		layout = LayoutDefault
 	}
-	return func() (clock, error) {
+	return func() (fmt.Stringer, error) {
 		return clock{
 			layout: layout,
 			now:    time.Now(),

@@ -21,15 +21,15 @@ func (b brightness) String() string {
 	return fmt.Sprintf("bright: %.0f%%", float64(b.value)/float64(b.max)*100.0)
 }
 
-func NewGetter(args Args) dwmbar.Getter[brightness] {
+func NewGetter(args Args) dwmbar.Getter {
 	const pattern = "/sys/class/backlight/*"
 	if args.Cache {
 		path := dwmbar.FindFirstMatch(pattern)
-		return func() (brightness, error) {
+		return func() (fmt.Stringer, error) {
 			return getBrightness(path)
 		}
 	}
-	return func() (brightness, error) {
+	return func() (fmt.Stringer, error) {
 		path := dwmbar.FindFirstMatch(pattern)
 		return getBrightness(path)
 	}

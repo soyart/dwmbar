@@ -32,7 +32,7 @@ func (v volume) String() string {
 	return fmt.Sprintf("vol: %.0f%%", v.percent)
 }
 
-func NewGetter(args Args) dwmbar.Getter[volume] {
+func NewGetter(args Args) dwmbar.Getter {
 	switch args.Backend {
 	case BackendPulseAudio:
 		return getVolumePulseDBusV2
@@ -42,7 +42,7 @@ func NewGetter(args Args) dwmbar.Getter[volume] {
 	return pollVolumeOpportunistic
 }
 
-func pollVolumeOpportunistic() (volume, error) {
+func pollVolumeOpportunistic() (fmt.Stringer, error) {
 	result, err := getVolumePulseDBusV2()
 	if err == nil {
 		return result, nil
@@ -50,7 +50,7 @@ func pollVolumeOpportunistic() (volume, error) {
 	return getVolumeWpctlV2()
 }
 
-func getVolumePulseDBusV2() (volume, error) {
+func getVolumePulseDBusV2() (fmt.Stringer, error) {
 	conn, err := dbus.ConnectSessionBus()
 	if err != nil {
 		return volume{}, fmt.Errorf("session bus: %w", err)
@@ -101,7 +101,7 @@ func getVolumePulseDBusV2() (volume, error) {
 	}, nil
 }
 
-func getVolumeWpctlV2() (volume, error) {
+func getVolumeWpctlV2() (fmt.Stringer, error) {
 	// Example: "Volume: 0.50" or "Volume: 0.50 [MUTED]"
 	out, err := exec.Command("wpctl", "get-volume", "@DEFAULT_SINK@").Output()
 	if err != nil {

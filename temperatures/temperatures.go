@@ -40,15 +40,15 @@ func (f temperature) String() string {
 	return s.String()
 }
 
-func NewGetter(args Args) dwmbar.Getter[temperature] {
+func NewGetter(args Args) dwmbar.Getter {
 	const pattern = "/sys/class/hwmon/hwmon*/temp*_input"
 	if args.Cache {
 		paths := dwmbar.FindAllMatches(pattern)
-		return func() (temperature, error) {
+		return func() (fmt.Stringer, error) {
 			return getTemperatures(paths, args.Merge)
 		}
 	}
-	return func() (temperature, error) {
+	return func() (fmt.Stringer, error) {
 		paths := dwmbar.FindAllMatches(pattern)
 		return getTemperatures(paths, args.Merge)
 	}
