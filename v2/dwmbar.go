@@ -12,15 +12,17 @@ import (
 	v1 "dwmbar"
 )
 
-// Emit is how data flows into the bar
+// Emit is how data flows into the bar.
+// It should be able to call Emit from any goroutine.
 type Emit func(fmt.Stringer, error)
 
 // Provider is an abstraction of each field's "value" provider
-// We imagine that a Provider should be able to return on context,
-// and be able to emit data
+// We require that Provider return cleanly on ctx cancelation,
+// otherwise [Run] will freeze until the canceled provider returns.
 type Provider func(ctx context.Context, emit Emit)
 
-// Slot describes each field behavior, indexed by kind.
+// Slot describes each field's [v1.Kind] and its [Provider]
+// It represents both data and behavior of the field
 type Slot struct {
 	Kind     v1.Kind
 	Provider Provider
@@ -29,6 +31,8 @@ type Slot struct {
 // Layout represent the whole bar in 1 lifecycle.
 // A configuration produces a Layout.
 // Different configurations lead to different Layout
+//
+// It is replacement of [v1.Bar]
 type Layout struct {
 	Title string
 	Slots []Slot
@@ -36,9 +40,9 @@ type Layout struct {
 
 // Run is the run engine of the bar.
 // It keeps receiving new [Layout]s on each config reload
-func Run(ctx context.Context, w io.Writer, init Layout, layouts <-chan Layout) {
+func Run(ctx context.Context, w io.Writer, first Layout, layouts <-chan Layout) {
 	// The first l
-	l := init
+	l := first
 	wg := sync.WaitGroup{}
 
 	// Each iteration = new bar (ie reload config => new layouts)
@@ -77,10 +81,15 @@ func Run(ctx context.Context, w io.Writer, init Layout, layouts <-chan Layout) {
 			case field := <-updates:
 				barValues[field.Kind] = field
 
-			case l = <-layouts:
-				break show // with new `l`
-
 			case <-ctx.Done():
+				break show
+
+			case next, ok := <-layouts:
+				if !ok { // Config watcher closes the channels
+					layouts = nil // Stop receiving config reloads
+					continue      // Run this config until app is killed
+				}
+				l = next
 				break show
 			}
 		}
@@ -88,6 +97,7 @@ func Run(ctx context.Context, w io.Writer, init Layout, layouts <-chan Layout) {
 		cancel()  // Cancel the providers
 		wg.Wait() // Wait until all providers returned
 
+		// App exiting
 		if err := ctx.Err(); err != nil {
 			return
 		}
@@ -96,17 +106,15 @@ func Run(ctx context.Context, w io.Writer, init Layout, layouts <-chan Layout) {
 
 // Poll turns getter into a Provider
 func Poll(interval time.Duration, getter func() (fmt.Stringer, error)) Provider {
-	if interval == 0 {
+	if interval <= 0 {
 		interval = time.Second * 5
 	}
 	return func(ctx context.Context, emit Emit) {
 		ticker := time.NewTicker(interval)
 		for {
+			emit(getter())
 			select {
 			case <-ticker.C:
-				emit(getter())
-
-				// Clean return from this Provider
 			case <-ctx.Done():
 				return
 			}
@@ -119,7 +127,7 @@ func Poll(interval time.Duration, getter func() (fmt.Stringer, error)) Provider 
 // A "session" is an instance of some long-running connection, e.g. DBus listener,
 // that exits whenever ctx is canceled or when they had errors.
 func Watch(session func(ctx context.Context, emit Emit) error) Provider {
-	const retryBackoff = time.Second * 5
+	const delay = time.Second * 5
 	return func(ctx context.Context, emit Emit) {
 		for { // Each iteration is a new connection
 			err := session(ctx, emit)
@@ -133,7 +141,7 @@ func Watch(session func(ctx context.Context, emit Emit) error) Provider {
 			emit(nil, err)
 
 			select {
-			case <-time.After(retryBackoff):
+			case <-time.After(delay):
 			case <-ctx.Done():
 				return
 			}
