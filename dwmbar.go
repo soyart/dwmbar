@@ -45,11 +45,11 @@ type Getter func() (fmt.Stringer, error)
 // The Watcher owns its lifecycle and sends [Result] updates.
 //
 // Unlike [Getter], watchers subscribe to and react to external events (e.g., D-Bus signals).
-type Watcher[T fmt.Stringer] func(chan<- Result[T])
+type Watcher func(chan<- Result)
 
 // Result is used to match [Getter] return value to Watcher data stream
-type Result[T any] struct {
-	Value T
+type Result struct {
+	Value fmt.Stringer
 	Err   error
 }
 
@@ -172,12 +172,12 @@ func Poll(
 // Live runs a watcher and forwards its results to the main status channel.
 // The watcher only knows about its own type T, not [Kind] or [Field].
 // Deduplication is handled here, same as [Poll].
-func Live[T fmt.Stringer](
+func Live(
 	k Kind,
 	c chan<- Field,
-	w Watcher[T],
+	w Watcher,
 ) {
-	updates := make(chan Result[T], 1)
+	updates := make(chan Result, 1)
 	go w(updates)
 
 	var last string
