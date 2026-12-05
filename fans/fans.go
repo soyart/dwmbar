@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"fmt"
 	"strconv"
+	"time"
 
-	"dwmbar"
+	v1 "dwmbar"
+	v2 "dwmbar/v2"
 )
 
 type fans struct {
@@ -29,16 +31,20 @@ func (f fans) String() string {
 	return result.String()
 }
 
-func NewGetter(args Args) dwmbar.Getter {
+func New(interval time.Duration, args Args) v2.Provider {
+	return v2.Poll(interval, NewGetter(args))
+}
+
+func NewGetter(args Args) v1.Getter {
 	const pattern = "/sys/class/hwmon/hwmon*/fan*_input"
 	if args.Cache {
-		cachedPaths := dwmbar.FindAllMatches(pattern)
+		cachedPaths := v1.FindAllMatches(pattern)
 		return func() (fmt.Stringer, error) {
 			return getFans(cachedPaths, args.Limit)
 		}
 	}
 	return func() (fmt.Stringer, error) {
-		cachedPaths := dwmbar.FindAllMatches(pattern)
+		cachedPaths := v1.FindAllMatches(pattern)
 		return getFans(cachedPaths, args.Limit)
 	}
 }
@@ -53,7 +59,7 @@ func getFans(fanPaths []string, limitConfig uint16) (fans, error) {
 		if i >= limit {
 			break
 		}
-		state := dwmbar.ReadFile(fanFile)
+		state := v1.ReadFile(fanFile)
 		if state == "" {
 			continue
 		}
