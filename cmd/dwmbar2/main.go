@@ -36,7 +36,7 @@ func main() {
 
 func run(ctx context.Context) {
 	var wg sync.WaitGroup
-	layouts := make(chan v2.Layout, 1)
+	layouts := make(chan v2.Layout, 1) // 1: never blocks
 	wg.Go(func() {
 		watchConfig(ctx, layouts)
 	})
@@ -61,23 +61,14 @@ func layout(c config.Config) v2.Layout {
 
 // watchConfig sends the first layout from the config file as it is now,
 // then a new layout whenever the file's bytes change, until ctx is done.
+// It closes layouts when it returns, which stops reloads in [v2.Run].
 func watchConfig(ctx context.Context, layouts chan<- v2.Layout) {
-	// send gives up once ctx is done: Run has stopped reading by then.
-	send := func(l v2.Layout) bool {
-		select {
-		case layouts <- l:
-			return true
-		case <-ctx.Done():
-			return false
-		}
-	}
+	defer close(layouts)
 
-	const maxErrs = 5 // After maxErrs attempts, give up and close the channel
+	const maxErrs = 5 // After maxErrs attempts, give up
 	configPath, err := config.DefaultConfigPath()
 	if err != nil {
-		if send(layout(config.NewDefaultConfigFromJSON(nil))) { // defaults, and no reloads
-			close(layouts)
-		}
+		layouts <- layout(config.NewDefaultConfigFromJSON(nil)) // defaults, and no reloads
 		return
 	}
 
@@ -85,18 +76,15 @@ func watchConfig(ctx context.Context, layouts chan<- v2.Layout) {
 	// only reloads if the file really changed. A missing file gives nil:
 	// defaults now, and a reload once the file appears.
 	last, _ := os.ReadFile(configPath)
-	if !send(layout(config.NewDefaultConfigFromJSON(last))) {
-		return
-	}
+	layouts <- layout(config.NewDefaultConfigFromJSON(last))
 
 	errCount := 0
-	ticker := time.NewTicker(time.Second * 20)
-	defer ticker.Stop()
+	tick := time.Tick(20 * time.Second)
 	for {
 		select {
 		case <-ctx.Done():
 			return
-		case <-ticker.C:
+		case <-tick:
 		}
 		data, err := os.ReadFile(configPath)
 		if err != nil {
@@ -104,7 +92,6 @@ func watchConfig(ctx context.Context, layouts chan<- v2.Layout) {
 			if errCount < maxErrs {
 				continue
 			}
-			close(layouts)
 			return
 		}
 		if bytes.Equal(last, data) {
@@ -112,7 +99,9 @@ func watchConfig(ctx context.Context, layouts chan<- v2.Layout) {
 		}
 		last = data
 		conf := config.NewDefaultConfigFromJSON(last)
-		if !send(layout(conf)) {
+		select {
+		case layouts <- layout(conf):
+		case <-ctx.Done(): // Run has stopped reading
 			return
 		}
 	}
