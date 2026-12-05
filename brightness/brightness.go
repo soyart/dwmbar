@@ -4,10 +4,8 @@ import (
 	"fmt"
 	"path/filepath"
 	"strconv"
-	"time"
 
 	"dwmbar"
-	v2 "dwmbar/v2"
 )
 
 type brightness struct {
@@ -21,10 +19,6 @@ type Args struct {
 
 func (b brightness) String() string {
 	return fmt.Sprintf("bright: %.0f%%", float64(b.value)/float64(b.max)*100.0)
-}
-
-func New(interval time.Duration, args Args) v2.Provider {
-	return v2.Poll(interval, NewGetter(args))
 }
 
 func NewGetter(args Args) dwmbar.Getter {

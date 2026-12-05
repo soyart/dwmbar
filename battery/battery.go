@@ -6,10 +6,8 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
-	"time"
 
 	"dwmbar"
-	v2 "dwmbar/v2"
 )
 
 type battery struct {
@@ -26,10 +24,6 @@ func (b battery) String() string {
 		return fmt.Sprintf("battery(unknown): %d%%", b.percentage)
 	}
 	return fmt.Sprintf("battery(%s): %d%%", b.status, b.percentage)
-}
-
-func New(interval time.Duration, args Args) v2.Provider {
-	return v2.Poll(interval, NewGetter(args))
 }
 
 func NewGetter(args Args) dwmbar.Getter {

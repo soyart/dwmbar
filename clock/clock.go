@@ -5,7 +5,6 @@ import (
 	"time"
 
 	"dwmbar"
-	v2 "dwmbar/v2"
 )
 
 const LayoutDefault = "Monday, Jan 02 > 15:04"
@@ -21,11 +20,6 @@ type Args struct {
 
 func (c clock) String() string {
 	return c.now.Format(c.layout)
-}
-
-// New returns a new clock poller
-func New(interval time.Duration, args Args) v2.Provider {
-	return v2.Poll(interval, NewGetter(args))
 }
 
 func NewGetter(args Args) dwmbar.Getter {

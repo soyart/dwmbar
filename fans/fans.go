@@ -4,10 +4,8 @@ import (
 	"bytes"
 	"fmt"
 	"strconv"
-	"time"
 
 	v1 "dwmbar"
-	v2 "dwmbar/v2"
 )
 
 type fans struct {
@@ -29,10 +27,6 @@ func (f fans) String() string {
 		fmt.Fprintf(result, " %d", r)
 	}
 	return result.String()
-}
-
-func New(interval time.Duration, args Args) v2.Provider {
-	return v2.Poll(interval, NewGetter(args))
 }
 
 func NewGetter(args Args) v1.Getter {

@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"strings"
 
-	"dwmbar"
-
 	"github.com/godbus/dbus/v5"
+
+	"dwmbar"
 )
 
 const (

@@ -4,10 +4,8 @@ import (
 	"bytes"
 	"fmt"
 	"strconv"
-	"time"
 
 	"dwmbar"
-	v2 "dwmbar/v2"
 )
 
 type temperature struct {
@@ -40,10 +38,6 @@ func (f temperature) String() string {
 		fmt.Fprintf(s, " cpus[%d]:%d", i, temp)
 	}
 	return s.String()
-}
-
-func New(interval time.Duration, args Args) v2.Provider {
-	return v2.Poll(interval, NewGetter(args))
 }
 
 func NewGetter(args Args) dwmbar.Getter {
