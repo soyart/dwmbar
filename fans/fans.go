@@ -1,9 +1,11 @@
-package main
+package fans
 
 import (
 	"bytes"
 	"fmt"
 	"strconv"
+
+	"dwmbar"
 )
 
 type fans struct {
@@ -11,7 +13,7 @@ type fans struct {
 	limit uint16   // limit defines max number of fans to show on the status bar
 }
 
-type argsFans struct {
+type Args struct {
 	Cache bool   `json:"cache"`
 	Limit uint16 `json:"limit"`
 }
@@ -27,16 +29,16 @@ func (f fans) String() string {
 	return result.String()
 }
 
-func pollFans(args argsFans) poller[fans] {
+func NewGetter(args Args) dwmbar.Getter[fans] {
 	const pattern = "/sys/class/hwmon/hwmon*/fan*_input"
 	if args.Cache {
-		cachedPaths := findAllMatches(pattern)
+		cachedPaths := dwmbar.FindAllMatches(pattern)
 		return func() (fans, error) {
 			return getFans(cachedPaths, args.Limit)
 		}
 	}
 	return func() (fans, error) {
-		cachedPaths := findAllMatches(pattern)
+		cachedPaths := dwmbar.FindAllMatches(pattern)
 		return getFans(cachedPaths, args.Limit)
 	}
 }
@@ -51,7 +53,7 @@ func getFans(fanPaths []string, limitConfig uint16) (fans, error) {
 		if i >= limit {
 			break
 		}
-		state := readFile(fanFile)
+		state := dwmbar.ReadFile(fanFile)
 		if state == "" {
 			continue
 		}

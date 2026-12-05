@@ -1,9 +1,11 @@
-package main
+package temperatures
 
 import (
 	"bytes"
 	"fmt"
 	"strconv"
+
+	"dwmbar"
 )
 
 type temperature struct {
@@ -11,7 +13,7 @@ type temperature struct {
 	merge bool
 }
 
-type argsTemperatures struct {
+type Args struct {
 	Cache bool `json:"cache"`
 	Merge bool `json:"merge"` // Merge multiple CPU temps into an average
 }
@@ -38,16 +40,16 @@ func (f temperature) String() string {
 	return s.String()
 }
 
-func pollTemperatures(args argsTemperatures) poller[temperature] {
+func NewGetter(args Args) dwmbar.Getter[temperature] {
 	const pattern = "/sys/class/hwmon/hwmon*/temp*_input"
 	if args.Cache {
-		paths := findAllMatches(pattern)
+		paths := dwmbar.FindAllMatches(pattern)
 		return func() (temperature, error) {
 			return getTemperatures(paths, args.Merge)
 		}
 	}
 	return func() (temperature, error) {
-		paths := findAllMatches(pattern)
+		paths := dwmbar.FindAllMatches(pattern)
 		return getTemperatures(paths, args.Merge)
 	}
 }
@@ -55,7 +57,7 @@ func pollTemperatures(args argsTemperatures) poller[temperature] {
 func getTemperatures(paths []string, merge bool) (temperature, error) {
 	temps := make([]int, 0, len(paths))
 	for _, tempFile := range paths {
-		state := readFile(tempFile)
+		state := dwmbar.ReadFile(tempFile)
 		if state == "" {
 			continue
 		}

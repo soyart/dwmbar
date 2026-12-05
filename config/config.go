@@ -1,0 +1,168 @@
+package config
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"time"
+
+	"dwmbar"
+
+	"dwmbar/battery"
+	"dwmbar/brightness"
+	"dwmbar/clock"
+	"dwmbar/fans"
+	"dwmbar/temperatures"
+	"dwmbar/volume"
+	"dwmbar/wifi"
+)
+
+const ConfigLocation = ".config/dwmbar/config.json"
+
+type Config struct {
+	Title        string                          `json:"title"`
+	Fields       []string                        `json:"fields"`
+	Clock        WithInterval[clock.Args]        `json:"clock"`
+	Volume       WithInterval[volume.Args]       `json:"volume"`
+	Fans         WithInterval[fans.Args]         `json:"fans"`
+	Temperatures WithInterval[temperatures.Args] `json:"temperatures"`
+	Battery      WithInterval[battery.Args]      `json:"battery"`
+	Brightness   WithInterval[brightness.Args]   `json:"brightness"`
+	Wifi         WithInterval[wifi.Args]         `json:"wifi"`
+}
+
+type WithInterval[T any] struct {
+	Interval duration `json:"interval"`
+	Settings T        `json:"settings"`
+}
+
+func (c Config) DisplayOrder() []dwmbar.Kind {
+	return dwmbar.KindsFromStrings(c.Fields)
+}
+
+// duration wraps time.duration with flexible JSON unmarshaling.
+// Accepts: "1s", "500ms", "5m" (Go duration strings) or numbers (seconds).
+type duration time.Duration
+
+func (d *duration) UnmarshalJSON(b []byte) error {
+	var v any
+	if err := json.Unmarshal(b, &v); err != nil {
+		return err
+	}
+	switch value := v.(type) {
+	case string:
+		dur, err := time.ParseDuration(value)
+		if err != nil {
+			return err
+		}
+		*d = duration(dur)
+	case float64:
+		// Interpret as seconds
+		*d = duration(time.Duration(value * float64(time.Second)))
+	default:
+		return fmt.Errorf("invalid duration type: %T", v)
+	}
+	return nil
+}
+
+func (d duration) Duration() time.Duration {
+	return time.Duration(d)
+}
+
+func NewDefaultConfig(home string) (Config, error) {
+	configPath := filepath.Join(home, ConfigLocation)
+	j, err := os.ReadFile(configPath)
+	if err != nil {
+		// Use default if no config is found
+		if errors.Is(err, os.ErrNotExist) {
+			return configDefault(), nil
+		}
+		// Other read errors are not tolerated
+		fmt.Fprintf(os.Stderr, "reading config file '%s': %s\n", configPath, err.Error())
+		return Config{}, err
+	}
+	// Use default if file is empty
+	if len(j) == 0 {
+		return configDefault(), nil
+	}
+
+	var conf Config
+	err = json.Unmarshal(j, &conf)
+	if err != nil {
+		conf = configDefault()
+		fmt.Fprintf(os.Stderr, "unmarshaling json file '%s': %s\n", configPath, err.Error())
+		fmt.Fprintf(os.Stderr, "using default config: %+v\n", conf)
+	}
+	return overrideEmpty(conf), nil
+}
+
+func overrideEmpty(conf Config) Config {
+	if conf.Title == "" {
+		conf.Title = dwmbar.UsernameAtHost()
+	}
+	if len(conf.Fields) == 0 {
+		all := dwmbar.Kinds()
+		conf.Fields = make([]string, len(all))
+		for i := range all {
+			conf.Fields[i] = all[i].String()
+		}
+	}
+	return conf
+}
+
+func configDefault() Config {
+	return Config{
+		Title: dwmbar.UsernameAtHost(),
+		Fields: func() []string {
+			all := dwmbar.Kinds()
+			return dwmbar.KindStrings(all[:])
+		}(),
+		Clock: WithInterval[clock.Args]{
+			Interval: duration(1 * time.Second),
+			Settings: clock.Args{
+				// https://go.dev/src/time/format.go
+				Layout: clock.LayoutDefault,
+			},
+		},
+		Volume: WithInterval[volume.Args]{
+			Interval: duration(200 * time.Millisecond),
+			Settings: volume.Args{
+				Backend: volume.BackendPipewire,
+			},
+		},
+		Fans: WithInterval[fans.Args]{
+			Interval: duration(1 * time.Second),
+			Settings: fans.Args{
+				Cache: true,
+				Limit: 2,
+			},
+		},
+		Temperatures: WithInterval[temperatures.Args]{
+			Interval: duration(5 * time.Second),
+			Settings: temperatures.Args{
+				Cache: true,
+				Merge: true,
+			},
+		},
+		Battery: WithInterval[battery.Args]{
+			Interval: duration(5 * time.Second),
+			Settings: battery.Args{
+				Cache: true,
+			},
+		},
+		Brightness: WithInterval[brightness.Args]{
+			Interval: duration(500 * time.Millisecond),
+			Settings: brightness.Args{
+				Cache: true,
+			},
+		},
+		Wifi: WithInterval[wifi.Args]{
+			Interval: duration(30 * time.Second), // Heartbeat interval for signal fallback
+			Settings: wifi.Args{
+				Backend: wifi.BackendWifiAuto,
+			},
+		},
+	}
+}

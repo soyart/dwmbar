@@ -1,4 +1,4 @@
-package main
+package volume
 
 import (
 	"fmt"
@@ -6,12 +6,14 @@ import (
 	"strconv"
 	"strings"
 
+	"dwmbar"
+
 	"github.com/godbus/dbus/v5"
 )
 
 const (
-	backendPulseAudio = "pulseaudio"
-	backendPipewire   = "pipewire"
+	BackendPulseAudio = "pulseaudio"
+	BackendPipewire   = "pipewire"
 )
 
 type volume struct {
@@ -19,7 +21,7 @@ type volume struct {
 	muted   bool
 }
 
-type argsVolume struct {
+type Args struct {
 	Backend string
 }
 
@@ -30,11 +32,11 @@ func (v volume) String() string {
 	return fmt.Sprintf("vol: %.0f%%", v.percent)
 }
 
-func pollVolume(args argsVolume) poller[volume] {
+func NewGetter(args Args) dwmbar.Getter[volume] {
 	switch args.Backend {
-	case backendPulseAudio:
+	case BackendPulseAudio:
 		return getVolumePulseDBusV2
-	case backendPipewire:
+	case BackendPipewire:
 		return getVolumeWpctlV2
 	}
 	return pollVolumeOpportunistic

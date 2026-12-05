@@ -1,15 +1,19 @@
-package main
+package clock
 
-import "time"
+import (
+	"time"
 
-const defaultClockLayout = "Monday, Jan 02 > 15:04"
+	"dwmbar"
+)
+
+const LayoutDefault = "Monday, Jan 02 > 15:04"
 
 type clock struct {
 	now    time.Time
 	layout string
 }
 
-type argsClock struct {
+type Args struct {
 	Layout string `json:"layout"`
 }
 
@@ -17,10 +21,10 @@ func (c clock) String() string {
 	return c.now.Format(c.layout)
 }
 
-func pollClock(args argsClock) poller[clock] {
+func NewGetter(args Args) dwmbar.Getter[clock] {
 	layout := args.Layout
 	if layout == "" {
-		layout = defaultClockLayout
+		layout = LayoutDefault
 	}
 	return func() (clock, error) {
 		return clock{
