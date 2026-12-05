@@ -38,7 +38,7 @@ func run(ctx context.Context) {
 	var wg sync.WaitGroup
 	layouts := make(chan v2.Layout, 1)
 	wg.Go(func() {
-		watchConfig(layouts)
+		watchConfig(ctx, layouts)
 	})
 	v2.Run(ctx, os.Stdout, layouts)
 	wg.Wait()
@@ -60,13 +60,24 @@ func layout(c config.Config) v2.Layout {
 }
 
 // watchConfig sends the first layout from the config file as it is now,
-// then a new layout whenever the file's bytes change.
-func watchConfig(layouts chan<- v2.Layout) {
+// then a new layout whenever the file's bytes change, until ctx is done.
+func watchConfig(ctx context.Context, layouts chan<- v2.Layout) {
+	// send gives up once ctx is done: Run has stopped reading by then.
+	send := func(l v2.Layout) bool {
+		select {
+		case layouts <- l:
+			return true
+		case <-ctx.Done():
+			return false
+		}
+	}
+
 	const maxErrs = 5 // After maxErrs attempts, give up and close the channel
 	configPath, err := config.DefaultConfigPath()
 	if err != nil {
-		layouts <- layout(config.NewDefaultConfigFromJSON(nil)) // defaults, and no reloads
-		close(layouts)
+		if send(layout(config.NewDefaultConfigFromJSON(nil))) { // defaults, and no reloads
+			close(layouts)
+		}
 		return
 	}
 
@@ -74,11 +85,19 @@ func watchConfig(layouts chan<- v2.Layout) {
 	// only reloads if the file really changed. A missing file gives nil:
 	// defaults now, and a reload once the file appears.
 	last, _ := os.ReadFile(configPath)
-	layouts <- layout(config.NewDefaultConfigFromJSON(last))
+	if !send(layout(config.NewDefaultConfigFromJSON(last))) {
+		return
+	}
 
 	errCount := 0
 	ticker := time.NewTicker(time.Second * 20)
-	for range ticker.C {
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+		}
 		data, err := os.ReadFile(configPath)
 		if err != nil {
 			errCount++
@@ -93,7 +112,9 @@ func watchConfig(layouts chan<- v2.Layout) {
 		}
 		last = data
 		conf := config.NewDefaultConfigFromJSON(last)
-		layouts <- layout(conf)
+		if !send(layout(conf)) {
+			return
+		}
 	}
 }
 
