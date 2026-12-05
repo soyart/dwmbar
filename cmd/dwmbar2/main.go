@@ -25,26 +25,22 @@ import (
 )
 
 func main() {
-	conf, err := config.NewDefaultConfig()
-	if err != nil {
-		panic(err.Error())
-	}
 	ctx, stop := signal.NotifyContext(
 		context.Background(),
 		os.Interrupt,
 		syscall.SIGTERM,
 	)
 	defer stop()
-	run(ctx, conf)
+	run(ctx)
 }
 
-func run(ctx context.Context, c config.Config) {
+func run(ctx context.Context) {
 	var wg sync.WaitGroup
-	reloads := make(chan v2.Layout, 1)
+	layouts := make(chan v2.Layout, 1)
 	wg.Go(func() {
-		watchConfig(reloads)
+		watchConfig(layouts)
 	})
-	v2.Run(ctx, os.Stdout, layout(c), reloads)
+	v2.Run(ctx, os.Stdout, layouts)
 	wg.Wait()
 }
 
@@ -63,15 +59,23 @@ func layout(c config.Config) v2.Layout {
 	}
 }
 
-func watchConfig(reloads chan<- v2.Layout) {
+// watchConfig sends the first layout from the config file as it is now,
+// then a new layout whenever the file's bytes change.
+func watchConfig(layouts chan<- v2.Layout) {
 	const maxErrs = 5 // After maxErrs attempts, give up and close the channel
 	configPath, err := config.DefaultConfigPath()
 	if err != nil {
-		close(reloads)
+		layouts <- layout(config.NewDefaultConfigFromJSON(nil)) // defaults, and no reloads
+		close(layouts)
 		return
 	}
 
-	last := []byte{}
+	// last is what the running layout was built from, so the first tick
+	// only reloads if the file really changed. A missing file gives nil:
+	// defaults now, and a reload once the file appears.
+	last, _ := os.ReadFile(configPath)
+	layouts <- layout(config.NewDefaultConfigFromJSON(last))
+
 	errCount := 0
 	ticker := time.NewTicker(time.Second * 20)
 	for range ticker.C {
@@ -81,7 +85,7 @@ func watchConfig(reloads chan<- v2.Layout) {
 			if errCount < maxErrs {
 				continue
 			}
-			close(reloads)
+			close(layouts)
 			return
 		}
 		if bytes.Equal(last, data) {
@@ -89,7 +93,7 @@ func watchConfig(reloads chan<- v2.Layout) {
 		}
 		last = data
 		conf := config.NewDefaultConfigFromJSON(last)
-		reloads <- layout(conf)
+		layouts <- layout(conf)
 	}
 }
 

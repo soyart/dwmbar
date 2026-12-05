@@ -42,11 +42,22 @@ type Layout struct {
 // Run spawns [Provider] from each [Slot] in goroutines
 // and repeatedly updates and prints the bar as new values come.
 //
-// The providers are kept running until a reload, i.e. a new [Layout] is received from the channel,
-// and the current layout is reloaded as the old layout's providers are canceled and stopped.
+// The first [Layout] received from layouts starts the bar. Each one after it is a reload:
+// the current layout's providers are canceled and stopped, then the new layout's start.
+// Closing layouts stops reloads and keeps the current layout running;
+// if it is closed before any layout arrives, Run returns.
 // If ctx is done, Run cancels the providers and returns cleanly
-func Run(ctx context.Context, w io.Writer, first Layout, layouts <-chan Layout) {
-	l := first
+func Run(ctx context.Context, w io.Writer, layouts <-chan Layout) {
+	var l Layout
+	select {
+	case <-ctx.Done():
+		return
+	case first, ok := <-layouts:
+		if !ok {
+			return // closed before any layout: nothing to show
+		}
+		l = first
+	}
 	wg := sync.WaitGroup{}
 
 	// Each iteration = new bar (ie reload config => new layouts)
