@@ -32,7 +32,7 @@ func (w wifi) String() string {
 	return fmt.Sprintf("wifi(%s): %s", w.iface, w.ssid)
 }
 
-func NewGetter(args Args) dwmbar.Getter[wifi] {
+func NewGetter(args Args) dwmbar.Getter {
 	switch args.Backend {
 	case BackendIwd:
 		return getWifiIwd
@@ -44,7 +44,7 @@ func NewGetter(args Args) dwmbar.Getter[wifi] {
 
 // NewWatcher returns a watcher that listens for WiFi state changes via D-Bus signals.
 // This is a pure signal listener with no polling - polling is handled separately by poll().
-func NewWatcher(args Args) dwmbar.Watcher[wifi] {
+func NewWatcher(args Args) dwmbar.Watcher {
 	switch args.Backend {
 	case BackendIwd:
 		return watchWifiIwd
@@ -55,10 +55,10 @@ func NewWatcher(args Args) dwmbar.Watcher[wifi] {
 }
 
 // watchWifiAuto tries iwd first, falls back to NetworkManager
-func watchWifiAuto(ch chan<- dwmbar.Result[wifi]) {
+func watchWifiAuto(ch chan<- dwmbar.Result) {
 	conn, err := dbus.ConnectSystemBus()
 	if err != nil {
-		ch <- dwmbar.Result[wifi]{Err: fmt.Errorf("system bus: %w", err)}
+		ch <- dwmbar.Result{Err: fmt.Errorf("system bus: %w", err)}
 		return
 	}
 	// Try iwd first
@@ -71,19 +71,19 @@ func watchWifiAuto(ch chan<- dwmbar.Result[wifi]) {
 		watchWifiNetworkManagerWithConn(conn, ch)
 		return
 	}
-	ch <- dwmbar.Result[wifi]{Err: fmt.Errorf("no wifi backend available")}
+	ch <- dwmbar.Result{Err: fmt.Errorf("no wifi backend available")}
 }
 
 // watchWifiIwd is a pure D-Bus signal watcher for iwd (no polling)
-func watchWifiIwd(ch chan<- dwmbar.Result[wifi]) {
+func watchWifiIwd(ch chan<- dwmbar.Result) {
 	conn, err := dbus.ConnectSystemBus()
 	if err != nil {
-		ch <- dwmbar.Result[wifi]{Err: fmt.Errorf("system bus: %w", err)}
+		ch <- dwmbar.Result{Err: fmt.Errorf("system bus: %w", err)}
 		return
 	}
 	if err := subscribeIwd(conn); err != nil {
 		conn.Close()
-		ch <- dwmbar.Result[wifi]{Err: err}
+		ch <- dwmbar.Result{Err: err}
 		return
 	}
 	watchWifiIwdWithConn(conn, ch)
@@ -97,13 +97,13 @@ func subscribeIwd(conn *dbus.Conn) error {
 	)
 }
 
-func watchWifiIwdWithConn(conn *dbus.Conn, ch chan<- dwmbar.Result[wifi]) {
+func watchWifiIwdWithConn(conn *dbus.Conn, ch chan<- dwmbar.Result) {
 	signals := make(chan *dbus.Signal, 10)
 	conn.Signal(signals)
 
 	// Send initial state
 	w, err := getWifiIwdWithConn(conn)
-	ch <- dwmbar.Result[wifi]{Value: w, Err: err}
+	ch <- dwmbar.Result{Value: w, Err: err}
 
 	// Pure signal handling - no ticker
 	for sig := range signals {
@@ -114,21 +114,21 @@ func watchWifiIwdWithConn(conn *dbus.Conn, ch chan<- dwmbar.Result[wifi]) {
 		if ok && (ifaceName == "net.connman.iwd.Station" ||
 			ifaceName == "net.connman.iwd.Network") {
 			w, err := getWifiIwdWithConn(conn)
-			ch <- dwmbar.Result[wifi]{Value: w, Err: err}
+			ch <- dwmbar.Result{Value: w, Err: err}
 		}
 	}
 }
 
 // watchWifiNetworkManager is a pure D-Bus signal watcher for NetworkManager (no polling)
-func watchWifiNetworkManager(ch chan<- dwmbar.Result[wifi]) {
+func watchWifiNetworkManager(ch chan<- dwmbar.Result) {
 	conn, err := dbus.ConnectSystemBus()
 	if err != nil {
-		ch <- dwmbar.Result[wifi]{Err: fmt.Errorf("system bus: %w", err)}
+		ch <- dwmbar.Result{Err: fmt.Errorf("system bus: %w", err)}
 		return
 	}
 	if err := subscribeNetworkManager(conn); err != nil {
 		conn.Close()
-		ch <- dwmbar.Result[wifi]{Err: err}
+		ch <- dwmbar.Result{Err: err}
 		return
 	}
 	watchWifiNetworkManagerWithConn(conn, ch)
@@ -142,13 +142,13 @@ func subscribeNetworkManager(conn *dbus.Conn) error {
 	)
 }
 
-func watchWifiNetworkManagerWithConn(conn *dbus.Conn, ch chan<- dwmbar.Result[wifi]) {
+func watchWifiNetworkManagerWithConn(conn *dbus.Conn, ch chan<- dwmbar.Result) {
 	signals := make(chan *dbus.Signal, 10)
 	conn.Signal(signals)
 
 	// Send initial state
 	w, err := getWifiNetworkManagerWithConn(conn)
-	ch <- dwmbar.Result[wifi]{Value: w, Err: err}
+	ch <- dwmbar.Result{Value: w, Err: err}
 
 	// Pure signal handling - no ticker
 	for sig := range signals {
@@ -160,7 +160,7 @@ func watchWifiNetworkManagerWithConn(conn *dbus.Conn, ch chan<- dwmbar.Result[wi
 			strings.Contains(ifaceName, "AccessPoint") ||
 			strings.Contains(ifaceName, "Connection")) {
 			w, err := getWifiNetworkManagerWithConn(conn)
-			ch <- dwmbar.Result[wifi]{Value: w, Err: err}
+			ch <- dwmbar.Result{Value: w, Err: err}
 		}
 	}
 }
@@ -291,7 +291,7 @@ func extractSSIDFromPath(path string) string {
 	return "unknown"
 }
 
-func getWifiAuto() (wifi, error) {
+func getWifiAuto() (fmt.Stringer, error) {
 	result, err := getWifiIwd()
 	if err == nil {
 		return result, nil
@@ -299,7 +299,7 @@ func getWifiAuto() (wifi, error) {
 	return getWifiNetworkManager()
 }
 
-func getWifiIwd() (wifi, error) {
+func getWifiIwd() (fmt.Stringer, error) {
 	conn, err := dbus.ConnectSystemBus()
 	if err != nil {
 		return wifi{}, fmt.Errorf("system bus: %w", err)
@@ -308,7 +308,7 @@ func getWifiIwd() (wifi, error) {
 	return getWifiIwdWithConn(conn)
 }
 
-func getWifiNetworkManager() (wifi, error) {
+func getWifiNetworkManager() (fmt.Stringer, error) {
 	conn, err := dbus.ConnectSystemBus()
 	if err != nil {
 		return wifi{}, fmt.Errorf("system bus: %w", err)
