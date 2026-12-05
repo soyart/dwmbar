@@ -12,8 +12,8 @@ import (
 	v1 "dwmbar"
 )
 
-// Emit is how data flows into the bar.
-// It should be able to call Emit from any goroutine.
+// Emit is how a [Provider] sends values and errors to the bar.
+// Implementations must be safe to call from multiple goroutines.
 type Emit func(fmt.Stringer, error)
 
 // Provider is an abstraction of each field's "value" provider
@@ -38,10 +38,14 @@ type Layout struct {
 	Slots []Slot
 }
 
-// Run is the run engine of the bar.
-// It keeps receiving new [Layout]s on each config reload
+// Run is the run engine of the bar, a [Layout].
+// Run spawns [Provider] from each [Slot] in goroutines
+// and repeatedly updates and prints the bar as new values come.
+//
+// The providers are kept running until a reload, i.e. a new [Layout] is received from the channel,
+// and the current layout is reloaded as the old layout's providers are canceled and stopped.
+// If ctx is done, Run cancels the providers and returns cleanly
 func Run(ctx context.Context, w io.Writer, first Layout, layouts <-chan Layout) {
-	// The first l
 	l := first
 	wg := sync.WaitGroup{}
 
@@ -63,7 +67,9 @@ func Run(ctx context.Context, w io.Writer, first Layout, layouts <-chan Layout) 
 
 		last := ""
 		barValues := make(map[v1.Kind]v1.Field)
-	show: // Listen to changes and reload. If this loop breaks >> reload
+	show:
+		// Listen to changes and reload.
+		// If this loop breaks (`break show`) >> shutdown due to ctx canceled or reload
 		for {
 			var b strings.Builder
 			b.WriteString(l.Title)
@@ -85,9 +91,9 @@ func Run(ctx context.Context, w io.Writer, first Layout, layouts <-chan Layout) 
 				break show
 
 			case next, ok := <-layouts:
-				if !ok { // Config watcher closes the channels
+				if !ok { // layouts chan closed, keep current layouts
 					layouts = nil // Stop receiving config reloads
-					continue      // Run this config until app is killed
+					continue      // Run this config until ctx is done
 				}
 				l = next
 				break show
