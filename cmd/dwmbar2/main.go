@@ -64,16 +64,23 @@ func layout(c config.Config) v2.Layout {
 }
 
 func watchConfig(reloads chan<- v2.Layout) {
+	const maxErrs = 5 // After maxErrs attempts, give up and close the channel
 	configPath, err := config.DefaultConfigPath()
 	if err != nil {
 		close(reloads)
 		return
 	}
-	last := []byte("")
-	ticker := time.NewTicker(time.Minute)
+
+	last := []byte{}
+	errCount := 0
+	ticker := time.NewTicker(time.Second * 20)
 	for range ticker.C {
 		data, err := os.ReadFile(configPath)
 		if err != nil {
+			errCount++
+			if errCount < maxErrs {
+				continue
+			}
 			close(reloads)
 			return
 		}
