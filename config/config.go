@@ -33,13 +33,52 @@ type Config struct {
 	Wifi         WithInterval[wifi.Args]         `json:"wifi"`
 }
 
+func (c Config) DisplayOrder() []dwmbar.Kind {
+	return dwmbar.KindsFromStrings(c.Fields)
+}
+
+func NewDefaultConfig() (Config, error) {
+	configPath, err := DefaultConfigPath()
+	if err != nil {
+		return Config{}, err
+	}
+	j, err := os.ReadFile(configPath)
+	if err != nil {
+		// Use default if no config is found
+		if errors.Is(err, os.ErrNotExist) {
+			return configDefault(), nil
+		}
+		// Other read errors are not tolerated
+		fmt.Fprintf(os.Stderr, "reading config file '%s': %s\n", configPath, err.Error())
+		return Config{}, err
+	}
+	// Use default if file is empty
+	if len(j) == 0 {
+		return configDefault(), nil
+	}
+
+	var conf Config
+	err = json.Unmarshal(j, &conf)
+	if err != nil {
+		conf = configDefault()
+		fmt.Fprintf(os.Stderr, "unmarshaling json file '%s': %s\n", configPath, err.Error())
+		fmt.Fprintf(os.Stderr, "using default config: %+v\n", conf)
+	}
+	return overrideEmpty(conf), nil
+}
+
+func NewDefaultConfigFromJSON(j []byte) Config {
+	var conf Config
+	err := json.Unmarshal(j, &conf)
+	if err != nil {
+		return configDefault()
+	}
+	return overrideEmpty(conf)
+}
+
 type WithInterval[T any] struct {
 	Interval duration `json:"interval"`
 	Settings T        `json:"settings"`
-}
-
-func (c Config) DisplayOrder() []dwmbar.Kind {
-	return dwmbar.KindsFromStrings(c.Fields)
 }
 
 // duration wraps time.duration with flexible JSON unmarshaling.
@@ -71,31 +110,12 @@ func (d duration) Duration() time.Duration {
 	return time.Duration(d)
 }
 
-func NewDefaultConfig(home string) (Config, error) {
-	configPath := filepath.Join(home, ConfigLocation)
-	j, err := os.ReadFile(configPath)
+func DefaultConfigPath() (string, error) {
+	home, err := os.UserHomeDir()
 	if err != nil {
-		// Use default if no config is found
-		if errors.Is(err, os.ErrNotExist) {
-			return configDefault(), nil
-		}
-		// Other read errors are not tolerated
-		fmt.Fprintf(os.Stderr, "reading config file '%s': %s\n", configPath, err.Error())
-		return Config{}, err
+		return "", err
 	}
-	// Use default if file is empty
-	if len(j) == 0 {
-		return configDefault(), nil
-	}
-
-	var conf Config
-	err = json.Unmarshal(j, &conf)
-	if err != nil {
-		conf = configDefault()
-		fmt.Fprintf(os.Stderr, "unmarshaling json file '%s': %s\n", configPath, err.Error())
-		fmt.Fprintf(os.Stderr, "using default config: %+v\n", conf)
-	}
-	return overrideEmpty(conf), nil
+	return filepath.Join(home, ConfigLocation), nil
 }
 
 func overrideEmpty(conf Config) Config {

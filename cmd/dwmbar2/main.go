@@ -5,9 +5,14 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"os"
+	"os/signal"
+	"sync"
+	"syscall"
+	"time"
 
 	v1 "dwmbar"
 	"dwmbar/battery"
@@ -20,22 +25,65 @@ import (
 )
 
 func main() {
-	home, err := os.UserHomeDir()
+	conf, err := config.NewDefaultConfig()
 	if err != nil {
 		panic(err.Error())
 	}
-	conf, err := config.NewDefaultConfig(home)
-	if err != nil {
-		panic(err.Error())
-	}
-	ctx := context.Background()
+	ctx, stop := signal.NotifyContext(
+		context.Background(),
+		os.Interrupt,
+		syscall.SIGTERM,
+	)
+	defer stop()
 	run(ctx, conf)
 }
 
 func run(ctx context.Context, c config.Config) {
+	var wg sync.WaitGroup
+	reloads := make(chan v2.Layout, 1)
+	wg.Go(func() {
+		watchConfig(reloads)
+	})
+	v2.Run(ctx, os.Stdout, layout(c), reloads)
+	wg.Wait()
+}
+
+func layout(c config.Config) v2.Layout {
 	displays := c.DisplayOrder()
-	_ = displays
-	v2.Run(ctx, os.Stdout, v2.Layout{}, nil)
+	slots := make([]v2.Slot, len(displays))
+	for i, k := range displays {
+		slots[i] = v2.Slot{
+			Kind:     k,
+			Provider: provider(k, c),
+		}
+	}
+	return v2.Layout{
+		Title: c.Title,
+		Slots: slots,
+	}
+}
+
+func watchConfig(reloads chan<- v2.Layout) {
+	configPath, err := config.DefaultConfigPath()
+	if err != nil {
+		close(reloads)
+		return
+	}
+	last := []byte("")
+	ticker := time.NewTicker(time.Minute)
+	for range ticker.C {
+		data, err := os.ReadFile(configPath)
+		if err != nil {
+			close(reloads)
+			return
+		}
+		if bytes.Equal(last, data) {
+			continue
+		}
+		last = data
+		conf := config.NewDefaultConfigFromJSON(last)
+		reloads <- layout(conf)
+	}
 }
 
 func provider(k v1.Kind, c config.Config) v2.Provider {
