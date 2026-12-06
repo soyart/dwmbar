@@ -19,9 +19,8 @@ func New(args Args) v2.Provider {
 		return v2.Watch(sessionNetworkManager)
 
 	case BackendAuto, "":
-		return v2.ProviderError(fmt.Errorf("not supported yet"))
+		return v2.Watch(sessionAuto)
 	}
-
 	return v2.ProviderError(
 		fmt.Errorf("unknown wifi backend: '%s'", args.Backend),
 	)
@@ -32,13 +31,7 @@ func sessionIwd(ctx context.Context, emit v2.Emit) error {
 	if err != nil {
 		return fmt.Errorf("iwd session dbus connection error: %w", err)
 	}
-	defer func() {
-		err := bus.Close()
-		if err != nil {
-			emit(nil, fmt.Errorf("iwd dbus close error: %w", err))
-		}
-	}()
-
+	defer bus.Close()
 	err = subscribeIwd(bus)
 	if err != nil {
 		return fmt.Errorf("iwd session dbus subscribe error: %w", err)
@@ -55,7 +48,7 @@ func sessionIwd(ctx context.Context, emit v2.Emit) error {
 
 		case sig, ok := <-signals:
 			if !ok {
-				return nil
+				return fmt.Errorf("iwd dbus signals closed")
 			}
 			if len(sig.Body) < 1 {
 				continue
@@ -74,16 +67,11 @@ func sessionNetworkManager(ctx context.Context, emit v2.Emit) error {
 	if err != nil {
 		return fmt.Errorf("NetworkManager session dbus connection error: %w", err)
 	}
+	defer bus.Close()
 	err = subscribeNetworkManager(bus)
 	if err != nil {
 		return fmt.Errorf("NetworkManager session dbus subscribe error: %w", err)
 	}
-	defer func() {
-		err := bus.Close()
-		if err != nil {
-			emit(nil, fmt.Errorf("NetworkManager dbus close error: %w", err))
-		}
-	}()
 
 	signals := make(chan *dbus.Signal, 10)
 	bus.Signal(signals)
@@ -96,7 +84,7 @@ func sessionNetworkManager(ctx context.Context, emit v2.Emit) error {
 
 		case sig, ok := <-signals:
 			if !ok {
-				return nil
+				return fmt.Errorf("NetworkManager dbus signals closed")
 			}
 			// Send initial state
 			if len(sig.Body) < 1 {
@@ -110,4 +98,37 @@ func sessionNetworkManager(ctx context.Context, emit v2.Emit) error {
 			}
 		}
 	}
+}
+
+func sessionAuto(ctx context.Context, emit v2.Emit) error {
+	backend, err := runningBackend()
+	if err != nil {
+		return err
+	}
+	switch backend {
+	case BackendIwd:
+		return sessionIwd(ctx, emit)
+	case BackendNetworkManager:
+		return sessionNetworkManager(ctx, emit)
+	}
+	return fmt.Errorf("unknown wifi auto backend: '%s'", backend)
+}
+
+func runningBackend() (string, error) {
+	bus, err := dbus.ConnectSystemBus()
+	if err != nil {
+		return "", fmt.Errorf("wifi auto dbus connection error: %w", err)
+	}
+	defer bus.Close()
+	for _, b := range []struct{ backend, service string }{
+		{BackendIwd, "net.connman.iwd"},
+		{BackendNetworkManager, "org.freedesktop.NetworkManager"},
+	} {
+		var running bool
+		err := bus.BusObject().Call("org.freedesktop.DBus.NameHasOwner", 0, b.service).Store(&running)
+		if err == nil && running {
+			return b.backend, nil
+		}
+	}
+	return "", fmt.Errorf("wifi auto: neither iwd nor NetworkManager is running")
 }
