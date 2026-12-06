@@ -19,7 +19,10 @@ import (
 	"dwmbar/wifi"
 )
 
-const ConfigLocation = ".config/dwmbar/config.json"
+const (
+	ConfigLocationEnv     = "DWMBAR_CONFIG"
+	ConfigLocationDefault = ".config/dwmbar/config.json"
+)
 
 type Config struct {
 	Title        string                          `json:"title"`
@@ -111,11 +114,15 @@ func (d duration) Duration() time.Duration {
 }
 
 func DefaultConfigPath() (string, error) {
+	env, ok := os.LookupEnv(ConfigLocationEnv)
+	if ok && env != "" {
+		return env, nil
+	}
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(home, ConfigLocation), nil
+	return filepath.Join(home, ConfigLocationDefault), nil
 }
 
 func overrideEmpty(conf Config) Config {
