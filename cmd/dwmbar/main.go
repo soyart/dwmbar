@@ -16,7 +16,7 @@ import (
 )
 
 func main() {
-	conf, err := config.NewDefaultConfig()
+	conf, err := config.New()
 	if err != nil {
 		panic(err.Error())
 	}

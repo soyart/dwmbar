@@ -40,8 +40,8 @@ func (c Config) DisplayOrder() []dwmbar.Kind {
 	return dwmbar.KindsFromStrings(c.Fields)
 }
 
-func NewDefaultConfig() (Config, error) {
-	configPath, err := DefaultConfigPath()
+func New() (Config, error) {
+	configPath, err := Path()
 	if err != nil {
 		return Config{}, err
 	}
@@ -70,7 +70,7 @@ func NewDefaultConfig() (Config, error) {
 	return overrideEmpty(conf), nil
 }
 
-func NewDefaultConfigFromJSON(j []byte) Config {
+func NewFromJSON(j []byte) Config {
 	var conf Config
 	err := json.Unmarshal(j, &conf)
 	if err != nil {
@@ -113,7 +113,7 @@ func (d duration) Duration() time.Duration {
 	return time.Duration(d)
 }
 
-func DefaultConfigPath() (string, error) {
+func Path() (string, error) {
 	env, ok := os.LookupEnv(ConfigLocationEnv)
 	if ok && env != "" {
 		return env, nil
