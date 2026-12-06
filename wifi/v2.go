@@ -2,13 +2,17 @@ package wifi
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	v2 "dwmbar/v2"
 
 	"github.com/godbus/dbus/v5"
 )
+
+const refresh time.Duration = 45 * time.Second
 
 func New(args Args) v2.Provider {
 	switch args.Backend {
@@ -38,6 +42,7 @@ func sessionIwd(ctx context.Context, emit v2.Emit) error {
 	}
 
 	signals := make(chan *dbus.Signal, 10)
+	heartbeat := time.NewTicker(refresh)
 	bus.Signal(signals)
 	emit(getWifiIwdWithConn(bus)) // Send initial state
 
@@ -46,9 +51,12 @@ func sessionIwd(ctx context.Context, emit v2.Emit) error {
 		case <-ctx.Done():
 			return nil
 
+		case <-heartbeat.C:
+			emit(getWifiIwdWithConn(bus))
+
 		case sig, ok := <-signals:
 			if !ok {
-				return fmt.Errorf("iwd dbus signals closed")
+				return errors.New("iwd dbus signals closed")
 			}
 			if len(sig.Body) < 1 {
 				continue
@@ -74,6 +82,7 @@ func sessionNetworkManager(ctx context.Context, emit v2.Emit) error {
 	}
 
 	signals := make(chan *dbus.Signal, 10)
+	heartbeat := time.NewTicker(refresh)
 	bus.Signal(signals)
 	emit(getWifiNetworkManagerWithConn(bus)) // Send initial state
 
@@ -82,9 +91,12 @@ func sessionNetworkManager(ctx context.Context, emit v2.Emit) error {
 		case <-ctx.Done():
 			return nil
 
+		case <-heartbeat.C:
+			emit(getWifiNetworkManagerWithConn(bus))
+
 		case sig, ok := <-signals:
 			if !ok {
-				return fmt.Errorf("NetworkManager dbus signals closed")
+				return errors.New("NetworkManager dbus signals closed")
 			}
 			// Send initial state
 			if len(sig.Body) < 1 {
