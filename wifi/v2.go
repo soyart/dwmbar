@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
+	"slices"
 	"time"
 
 	v2 "dwmbar/v2"
@@ -12,7 +12,23 @@ import (
 	"github.com/godbus/dbus/v5"
 )
 
-const refreshDefault time.Duration = 45 * time.Second // TODO: config
+const refreshDefault time.Duration = 45 * time.Second
+
+func propsIwd() map[string][]string {
+	return map[string][]string{
+		"net.connman.iwd.Station": {"State", "ConnectedNetwork"},
+		"net.connman.iwd.Device":  {"Name"},
+		"net.connman.iwd.Network": {"Name"},
+	}
+}
+
+func propsNetworkManager() map[string][]string {
+	return map[string][]string{
+		"org.freedesktop.NetworkManager":                 {"Devices"},
+		"org.freedesktop.NetworkManager.Device":          {"Interface", "State"},
+		"org.freedesktop.NetworkManager.Device.Wireless": {"ActiveAccessPoint"},
+	}
+}
 
 // New returns a new [v2.Watch] [v2.Provider] for wifi.
 //
@@ -44,7 +60,7 @@ func sessionIwd(interval time.Duration) func(context.Context, v2.Emit) error {
 			return fmt.Errorf("iwd session dbus connection error: %w", err)
 		}
 		defer bus.Close()
-		err = subscribeIwd(bus)
+		err = subscribeProps(bus, "/net/connman/iwd", propsIwd())
 		if err != nil {
 			return fmt.Errorf("iwd session dbus subscribe error: %w", err)
 		}
@@ -66,12 +82,7 @@ func sessionIwd(interval time.Duration) func(context.Context, v2.Emit) error {
 				if !ok {
 					return errors.New("iwd dbus signals closed")
 				}
-				if len(sig.Body) < 1 {
-					continue
-				}
-				ifaceName, ok := sig.Body[0].(string)
-				if ok && (ifaceName == "net.connman.iwd.Station" ||
-					ifaceName == "net.connman.iwd.Network") {
+				if propsChanged(sig, propsIwd()) {
 					emit(getWifiIwdWithConn(bus))
 				}
 			}
@@ -86,7 +97,7 @@ func sessionNetworkManager(interval time.Duration) func(context.Context, v2.Emit
 			return fmt.Errorf("NetworkManager session dbus connection error: %w", err)
 		}
 		defer bus.Close()
-		err = subscribeNetworkManager(bus)
+		err = subscribeProps(bus, "/org/freedesktop/NetworkManager", propsNetworkManager())
 		if err != nil {
 			return fmt.Errorf("NetworkManager session dbus subscribe error: %w", err)
 		}
@@ -108,14 +119,7 @@ func sessionNetworkManager(interval time.Duration) func(context.Context, v2.Emit
 				if !ok {
 					return errors.New("NetworkManager dbus signals closed")
 				}
-				// Send initial state
-				if len(sig.Body) < 1 {
-					continue
-				}
-				ifaceName, ok := sig.Body[0].(string)
-				if ok && (strings.Contains(ifaceName, "Device") ||
-					strings.Contains(ifaceName, "AccessPoint") ||
-					strings.Contains(ifaceName, "Connection")) {
+				if propsChanged(sig, propsNetworkManager()) {
 					emit(getWifiNetworkManagerWithConn(bus))
 				}
 			}
@@ -157,4 +161,39 @@ func runningBackend() (string, error) {
 		}
 	}
 	return "", fmt.Errorf("wifi auto: neither iwd nor NetworkManager is running")
+}
+
+// subscribeProps adds one match rule per interface in props, so the bus
+// only sends PropertiesChanged signals for those interfaces under path.
+func subscribeProps(conn *dbus.Conn, path dbus.ObjectPath, props map[string][]string) error {
+	for iface := range props {
+		err := conn.AddMatchSignal(
+			dbus.WithMatchInterface("org.freedesktop.DBus.Properties"),
+			dbus.WithMatchMember("PropertiesChanged"),
+			dbus.WithMatchPathNamespace(path),
+			dbus.WithMatchArg(0, iface),
+		)
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// propsChanged reports whether sig changes or invalidates a property
+// listed in props. A PropertiesChanged body is
+// (interface string, changed map[string]Variant, invalidated []string).
+func propsChanged(sig *dbus.Signal, props map[string][]string) bool {
+	if len(sig.Body) < 3 {
+		return false
+	}
+	iface, _ := sig.Body[0].(string)
+	changed, _ := sig.Body[1].(map[string]dbus.Variant)
+	invalidated, _ := sig.Body[2].([]string)
+	for _, prop := range props[iface] {
+		if _, ok := changed[prop]; ok || slices.Contains(invalidated, prop) {
+			return true
+		}
+	}
+	return false
 }
