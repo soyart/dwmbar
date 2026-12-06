@@ -154,9 +154,9 @@ func configDefault() Config {
 			},
 		},
 		Volume: WithInterval[volume.Args]{
-			Interval: duration(200 * time.Millisecond),
+			Interval: duration(1 * time.Second),
 			Settings: volume.Args{
-				Backend: volume.BackendPipewire,
+				Backend: volume.BackendPipewireSocket,
 			},
 		},
 		Fans: WithInterval[fans.Args]{
