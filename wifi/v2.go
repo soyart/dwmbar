@@ -14,14 +14,12 @@ import (
 
 const refresh time.Duration = 45 * time.Second // TODO: config
 
-func New(args Args) v2.Provider {
+func New(_ time.Duration, args Args) v2.Provider { // TODO: use the duration
 	switch args.Backend {
 	case BackendIwd:
 		return v2.Watch(sessionIwd)
-
 	case BackendNetworkManager:
 		return v2.Watch(sessionNetworkManager)
-
 	case BackendAuto, "":
 		return v2.Watch(sessionAuto)
 	}

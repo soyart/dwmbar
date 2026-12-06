@@ -22,6 +22,7 @@ import (
 	"dwmbar/fans"
 	"dwmbar/temperatures"
 	v2 "dwmbar/v2"
+	"dwmbar/volume"
 	"dwmbar/wifi"
 )
 
@@ -111,12 +112,16 @@ func watchConfig(ctx context.Context, layouts chan<- v2.Layout) {
 func provider(k v1.Kind, c config.Config) v2.Provider {
 	switch k {
 	case v1.KindVolume:
-		return func(ctx context.Context, emit v2.Emit) {
-			notImpl(ctx, k, emit)
-		}
+		return volume.New(
+			c.Volume.Interval.Duration(),
+			c.Volume.Settings,
+		)
 
 	case v1.KindWifi:
-		return wifi.New(c.Wifi.Settings)
+		return wifi.New(
+			c.Wifi.Interval.Duration(),
+			c.Wifi.Settings,
+		)
 
 	case v1.KindClock:
 		return clock.New(
@@ -150,9 +155,4 @@ func provider(k v1.Kind, c config.Config) v2.Provider {
 	}
 
 	panic("unknown provider: " + fmt.Sprintf("%d", k))
-}
-
-func notImpl(ctx context.Context, k v1.Kind, emit v2.Emit) {
-	emit(nil, fmt.Errorf("kind %d:%s not impl yet", k, k.String()))
-	<-ctx.Done()
 }
