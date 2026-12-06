@@ -14,6 +14,17 @@ import (
 const (
 	BackendPulseAudio = "pulseaudio"
 	BackendPipewire   = "pipewire"
+
+	// Event-driven backends, see v2_watcher.go
+
+	// PulseAudio's own D-Bus API (module-dbus-protocol). PulseAudio only:
+	// pipewire-pulse has no D-Bus API.
+	BackendPulseAudioDBus = "pulseaudio-dbus"
+	// PulseAudio native protocol over its UNIX socket. Works with PulseAudio
+	// and with PipeWire's pulse server (pipewire-pulse).
+	BackendPulseAudioSocket = "pulseaudio-socket"
+	// PipeWire native protocol over its UNIX socket.
+	BackendPipewireSocket = "pipewire-socket"
 )
 
 type volume struct {

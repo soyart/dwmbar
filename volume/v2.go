@@ -7,10 +7,15 @@ import (
 	"dwmbar/v2"
 )
 
-// New returns the volume provider for args.Backend. Polling backends read every interval;
-// watching backends (see v2_watcher.go) read on change, and after interval without any change.
+// refreshDefault is the PulseAudio watchers' heartbeat when interval is not set:
+// they re-read the volume after this long without any event.
+const refreshDefault = 30 * time.Second
+
+// New returns the volume provider for args.Backend. Polling backends read every interval.
+// Watching backends (see v2_watcher.go) read on change. The PulseAudio ones also re-read
+// after interval without any change; pipewire-socket has no heartbeat.
 func New(interval time.Duration, args Args) dwmbar.Provider {
-	refresh := interval
+	refresh := interval // PulseAudio watchers only: Poll has its own default
 	if refresh <= 0 {
 		refresh = refreshDefault
 	}
