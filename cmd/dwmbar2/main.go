@@ -22,6 +22,7 @@ import (
 	"dwmbar/fans"
 	"dwmbar/temperatures"
 	v2 "dwmbar/v2"
+	"dwmbar/wifi"
 )
 
 func main() {
@@ -115,9 +116,7 @@ func provider(k v1.Kind, c config.Config) v2.Provider {
 		}
 
 	case v1.KindWifi:
-		return func(ctx context.Context, emit v2.Emit) {
-			notImpl(ctx, k, emit)
-		}
+		return wifi.New(c.Wifi.Settings)
 
 	case v1.KindClock:
 		return clock.New(

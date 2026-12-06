@@ -58,10 +58,9 @@ func Run(ctx context.Context, w io.Writer, layouts <-chan Layout) {
 		}
 		l = first
 	}
-	wg := sync.WaitGroup{}
 
-	// Each iteration = new bar (ie reload config => new layouts)
-	for {
+	wg := sync.WaitGroup{}
+	for { // Each iteration = new bar (ie reload config => new layouts)
 		updates := make(chan v1.Field)
 		gen, cancel := context.WithCancel(ctx)
 		// Launch new providers for this layout
@@ -163,5 +162,14 @@ func Watch(session func(ctx context.Context, emit Emit) error) Provider {
 				return
 			}
 		}
+	}
+}
+
+func ProviderError(err error) Provider {
+	if err == nil {
+		panic("fatal: providerError called with no value")
+	}
+	return func(ctx context.Context, emit Emit) {
+		emit(nil, err)
 	}
 }
