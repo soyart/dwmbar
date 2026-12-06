@@ -42,7 +42,6 @@ func sessionIwd(ctx context.Context, emit v2.Emit) error {
 	}
 
 	signals := make(chan *dbus.Signal, 10)
-	heartbeat := time.NewTicker(refresh)
 	bus.Signal(signals)
 	emit(getWifiIwdWithConn(bus)) // Send initial state
 
@@ -51,7 +50,8 @@ func sessionIwd(ctx context.Context, emit v2.Emit) error {
 		case <-ctx.Done():
 			return nil
 
-		case <-heartbeat.C:
+		case <-time.After(refresh):
+			// re-read after some seconds without any signal: catches a daemon that went down
 			emit(getWifiIwdWithConn(bus))
 
 		case sig, ok := <-signals:
@@ -82,7 +82,6 @@ func sessionNetworkManager(ctx context.Context, emit v2.Emit) error {
 	}
 
 	signals := make(chan *dbus.Signal, 10)
-	heartbeat := time.NewTicker(refresh)
 	bus.Signal(signals)
 	emit(getWifiNetworkManagerWithConn(bus)) // Send initial state
 
@@ -91,7 +90,8 @@ func sessionNetworkManager(ctx context.Context, emit v2.Emit) error {
 		case <-ctx.Done():
 			return nil
 
-		case <-heartbeat.C:
+		case <-time.After(refresh):
+			// re-read after some seconds without any signal: catches a daemon that went down
 			emit(getWifiNetworkManagerWithConn(bus))
 
 		case sig, ok := <-signals:
