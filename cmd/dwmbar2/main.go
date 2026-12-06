@@ -84,10 +84,11 @@ func watchConfig(ctx context.Context, layouts chan<- v2.Layout) {
 	tick := time.Tick(20 * time.Second)
 	for {
 		select {
+		case <-tick:
 		case <-ctx.Done():
 			return
-		case <-tick:
 		}
+
 		data, err := os.ReadFile(configPath)
 		if err != nil {
 			errCount++
@@ -96,6 +97,8 @@ func watchConfig(ctx context.Context, layouts chan<- v2.Layout) {
 			}
 			return
 		}
+
+		errCount = 0
 		if bytes.Equal(last, data) {
 			continue
 		}
