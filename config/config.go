@@ -181,7 +181,7 @@ func configDefault() Config {
 		Wifi: WithInterval[wifi.Args]{
 			Interval: duration(30 * time.Second), // Heartbeat interval for signal fallback
 			Settings: wifi.Args{
-				Backend: wifi.BackendIwd, // TODO: change back to auto
+				Backend: wifi.BackendAuto,
 			},
 		},
 	}

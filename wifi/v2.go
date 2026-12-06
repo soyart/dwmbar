@@ -12,7 +12,7 @@ import (
 	"github.com/godbus/dbus/v5"
 )
 
-const refresh time.Duration = 45 * time.Second
+const refresh time.Duration = 45 * time.Second // TODO: config
 
 func New(args Args) v2.Provider {
 	switch args.Backend {
