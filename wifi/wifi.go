@@ -12,7 +12,7 @@ import (
 const (
 	BackendIwd            = "iwd"
 	BackendNetworkManager = "networkmanager"
-	BackendWifiAuto       = "auto"
+	BackendAuto           = "auto"
 )
 
 type wifi struct {
