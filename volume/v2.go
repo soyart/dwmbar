@@ -21,14 +21,17 @@ func New(interval time.Duration, args Args) dwmbar.Provider {
 	}
 	switch args.Backend {
 	case BackendPulseAudio:
-		return dwmbar.Poll(interval, getVolumePulseDBusV2)
+		return dwmbar.Poll(refresh, getVolumePulseDBusV2)
+
 	case BackendPipewire, "":
-		return dwmbar.Poll(interval, getVolumeWpctlV2)
+		return dwmbar.Poll(refresh, getVolumeWpctlV2)
 
 	case BackendPulseAudioDBus:
 		return dwmbar.Watch(sessionPulseDBus(refresh))
+
 	case BackendPulseAudioSocket:
 		return dwmbar.Watch(sessionPulseSocket(refresh))
+
 	case BackendPipewireSocket:
 		return dwmbar.Watch(sessionPipewireSocket)
 	}

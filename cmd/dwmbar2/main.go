@@ -119,43 +119,36 @@ func provider(k v1.Kind, c config.Config) v2.Provider {
 			c.Volume.Interval.Duration(),
 			c.Volume.Settings,
 		)
-
 	case v1.KindWifi:
 		return wifi.New(
 			c.Wifi.Interval.Duration(),
 			c.Wifi.Settings,
 		)
-
 	case v1.KindClock:
 		return clock.New(
 			c.Clock.Interval.Duration(),
 			c.Clock.Settings,
 		)
-
 	case v1.KindFans:
 		return fans.New(
 			c.Fans.Interval.Duration(),
 			c.Fans.Settings,
 		)
-
 	case v1.KindBattery:
 		return battery.New(
 			c.Battery.Interval.Duration(),
 			c.Battery.Settings,
 		)
-
 	case v1.KindBrightness:
 		return brightness.New(
 			c.Brightness.Interval.Duration(),
 			c.Brightness.Settings,
 		)
-
 	case v1.KindTemperatures:
 		return temperatures.New(
 			c.Temperatures.Interval.Duration(),
 			c.Temperatures.Settings,
 		)
 	}
-
 	panic("unknown provider: " + fmt.Sprintf("%d", k))
 }
