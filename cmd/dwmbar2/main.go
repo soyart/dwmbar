@@ -67,21 +67,22 @@ func layout(c config.Config) v2.Layout {
 func watchConfig(ctx context.Context, layouts chan<- v2.Layout) {
 	defer close(layouts)
 
-	const maxErrs = 5 // After maxErrs attempts, give up
 	configPath, err := config.Path()
 	if err != nil {
 		layouts <- layout(config.NewFromJSON(nil)) // defaults, and no reloads
 		return
 	}
 
-	// last is what the running layout was built from, so the first tick
-	// only reloads if the file really changed. A missing file gives nil:
-	// defaults now, and a reload once the file appears.
 	last, _ := os.ReadFile(configPath)
-	layouts <- layout(config.NewFromJSON(last))
+	conf := config.NewFromJSON(last)
+	layouts <- layout(conf)
+	if conf.AutoReload.Duration() == 0 {
+		return
+	}
 
-	errCount := 0
-	tick := time.Tick(20 * time.Second)
+	const maxErrs = 5
+	errCount := 0 // After maxErrs attempts, give up
+	tick := time.Tick(conf.AutoReload.Duration())
 	for {
 		select {
 		case <-tick:
@@ -103,9 +104,8 @@ func watchConfig(ctx context.Context, layouts chan<- v2.Layout) {
 			continue
 		}
 		last = data
-		conf := config.NewFromJSON(last)
 		select {
-		case layouts <- layout(conf):
+		case layouts <- layout(config.NewFromJSON(last)):
 		case <-ctx.Done(): // Run has stopped reading
 			return
 		}

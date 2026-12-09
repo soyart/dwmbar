@@ -126,11 +126,11 @@ func Poll(interval time.Duration, getter func() (fmt.Stringer, error)) Provider 
 		interval = time.Second * 5
 	}
 	return func(ctx context.Context, emit Emit) {
-		ticker := time.NewTicker(interval)
+		tick := time.Tick(interval)
 		for {
 			emit(getter())
 			select {
-			case <-ticker.C:
+			case <-tick:
 			case <-ctx.Done():
 				return
 			}

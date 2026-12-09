@@ -26,6 +26,7 @@ const (
 
 type Config struct {
 	Title        string                          `json:"title"`
+	AutoReload   duration                        `json:"auto_reload"`
 	Fields       []string                        `json:"fields"`
 	Clock        WithInterval[clock.Args]        `json:"clock"`
 	Volume       WithInterval[volume.Args]       `json:"volume"`
@@ -141,7 +142,8 @@ func overrideEmpty(conf Config) Config {
 
 func configDefault() Config {
 	return Config{
-		Title: dwmbar.UsernameAtHost(),
+		Title:      dwmbar.UsernameAtHost(),
+		AutoReload: duration(time.Second * 20),
 		Fields: func() []string {
 			all := dwmbar.Kinds()
 			return dwmbar.KindStrings(all[:])
