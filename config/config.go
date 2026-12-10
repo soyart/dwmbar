@@ -19,10 +19,14 @@ import (
 	"dwmbar/wifi"
 )
 
-const ConfigLocation = ".config/dwmbar/config.json"
+const (
+	ConfigLocationEnv     = "DWMBAR_CONFIG"
+	ConfigLocationDefault = ".config/dwmbar/config.json"
+)
 
 type Config struct {
 	Title        string                          `json:"title"`
+	AutoReload   duration                        `json:"auto_reload"`
 	Fields       []string                        `json:"fields"`
 	Clock        WithInterval[clock.Args]        `json:"clock"`
 	Volume       WithInterval[volume.Args]       `json:"volume"`
@@ -33,13 +37,52 @@ type Config struct {
 	Wifi         WithInterval[wifi.Args]         `json:"wifi"`
 }
 
+func (c Config) DisplayOrder() []dwmbar.Kind {
+	return dwmbar.KindsFromStrings(c.Fields)
+}
+
+func New() (Config, error) {
+	configPath, err := Path()
+	if err != nil {
+		return Config{}, err
+	}
+	j, err := os.ReadFile(configPath)
+	if err != nil {
+		// Use default if no config is found
+		if errors.Is(err, os.ErrNotExist) {
+			return configDefault(), nil
+		}
+		// Other read errors are not tolerated
+		fmt.Fprintf(os.Stderr, "reading config file '%s': %s\n", configPath, err.Error())
+		return Config{}, err
+	}
+	// Use default if file is empty
+	if len(j) == 0 {
+		return configDefault(), nil
+	}
+
+	var conf Config
+	err = json.Unmarshal(j, &conf)
+	if err != nil {
+		conf = configDefault()
+		fmt.Fprintf(os.Stderr, "unmarshaling json file '%s': %s\n", configPath, err.Error())
+		fmt.Fprintf(os.Stderr, "using default config: %+v\n", conf)
+	}
+	return overrideEmpty(conf), nil
+}
+
+func NewFromJSON(j []byte) Config {
+	var conf Config
+	err := json.Unmarshal(j, &conf)
+	if err != nil {
+		return configDefault()
+	}
+	return overrideEmpty(conf)
+}
+
 type WithInterval[T any] struct {
 	Interval duration `json:"interval"`
 	Settings T        `json:"settings"`
-}
-
-func (c Config) DisplayOrder() []dwmbar.Kind {
-	return dwmbar.KindsFromStrings(c.Fields)
 }
 
 // duration wraps time.duration with flexible JSON unmarshaling.
@@ -71,31 +114,16 @@ func (d duration) Duration() time.Duration {
 	return time.Duration(d)
 }
 
-func NewDefaultConfig(home string) (Config, error) {
-	configPath := filepath.Join(home, ConfigLocation)
-	j, err := os.ReadFile(configPath)
+func Path() (string, error) {
+	env, ok := os.LookupEnv(ConfigLocationEnv)
+	if ok && env != "" {
+		return env, nil
+	}
+	home, err := os.UserHomeDir()
 	if err != nil {
-		// Use default if no config is found
-		if errors.Is(err, os.ErrNotExist) {
-			return configDefault(), nil
-		}
-		// Other read errors are not tolerated
-		fmt.Fprintf(os.Stderr, "reading config file '%s': %s\n", configPath, err.Error())
-		return Config{}, err
+		return "", err
 	}
-	// Use default if file is empty
-	if len(j) == 0 {
-		return configDefault(), nil
-	}
-
-	var conf Config
-	err = json.Unmarshal(j, &conf)
-	if err != nil {
-		conf = configDefault()
-		fmt.Fprintf(os.Stderr, "unmarshaling json file '%s': %s\n", configPath, err.Error())
-		fmt.Fprintf(os.Stderr, "using default config: %+v\n", conf)
-	}
-	return overrideEmpty(conf), nil
+	return filepath.Join(home, ConfigLocationDefault), nil
 }
 
 func overrideEmpty(conf Config) Config {
@@ -114,7 +142,8 @@ func overrideEmpty(conf Config) Config {
 
 func configDefault() Config {
 	return Config{
-		Title: dwmbar.UsernameAtHost(),
+		Title:      dwmbar.UsernameAtHost(),
+		AutoReload: duration(time.Second * 20),
 		Fields: func() []string {
 			all := dwmbar.Kinds()
 			return dwmbar.KindStrings(all[:])
@@ -127,9 +156,9 @@ func configDefault() Config {
 			},
 		},
 		Volume: WithInterval[volume.Args]{
-			Interval: duration(200 * time.Millisecond),
+			Interval: duration(1 * time.Second),
 			Settings: volume.Args{
-				Backend: volume.BackendPipewire,
+				Backend: volume.BackendPipewireSocket,
 			},
 		},
 		Fans: WithInterval[fans.Args]{
@@ -161,7 +190,7 @@ func configDefault() Config {
 		Wifi: WithInterval[wifi.Args]{
 			Interval: duration(30 * time.Second), // Heartbeat interval for signal fallback
 			Settings: wifi.Args{
-				Backend: wifi.BackendWifiAuto,
+				Backend: wifi.BackendAuto,
 			},
 		},
 	}

@@ -16,11 +16,7 @@ import (
 )
 
 func main() {
-	home, err := os.UserHomeDir()
-	if err != nil {
-		panic(err.Error())
-	}
-	conf, err := config.NewDefaultConfig(home)
+	conf, err := config.New()
 	if err != nil {
 		panic(err.Error())
 	}

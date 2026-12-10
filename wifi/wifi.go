@@ -4,15 +4,15 @@ import (
 	"fmt"
 	"strings"
 
-	"dwmbar"
-
 	"github.com/godbus/dbus/v5"
+
+	"dwmbar"
 )
 
 const (
 	BackendIwd            = "iwd"
 	BackendNetworkManager = "networkmanager"
-	BackendWifiAuto       = "auto"
+	BackendAuto           = "auto"
 )
 
 type wifi struct {
