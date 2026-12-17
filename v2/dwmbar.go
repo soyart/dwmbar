@@ -81,18 +81,6 @@ func Run(ctx context.Context, w io.Writer, layouts <-chan Layout) {
 		// Listen to changes and reload.
 		// If this loop breaks (`break show`) >> shutdown due to ctx canceled or reload
 		for {
-			var b strings.Builder
-			b.WriteString(l.Title)
-			for _, s := range l.Slots {
-				b.WriteString(" | ")
-				b.WriteString(barValues[s.Kind].String()) // zero Field: "initializing ..."
-			}
-			b.WriteByte('\n')
-			if line := b.String(); line != last {
-				io.WriteString(w, line)
-				last = line
-			}
-
 			select {
 			case field := <-updates:
 				barValues[field.Kind] = field
@@ -107,6 +95,18 @@ func Run(ctx context.Context, w io.Writer, layouts <-chan Layout) {
 				}
 				l = next
 				break show
+			}
+
+			var b strings.Builder
+			b.WriteString(l.Title)
+			for _, s := range l.Slots {
+				b.WriteString(" | ")
+				b.WriteString(barValues[s.Kind].String()) // zero Field: "initializing ..."
+			}
+			b.WriteByte('\n')
+			if line := b.String(); line != last {
+				io.WriteString(w, line)
+				last = line
 			}
 		}
 
