@@ -357,7 +357,7 @@ func envDuration(b *testing.B, key string, def time.Duration) time.Duration {
 // It runs once for each volume backend that works on this host.
 // volume=pipewire is the los config as is: both implementations poll by running
 // wpctl, so the difference is the run path and wifi. The others only change the
-// volume backend. v1 has no event-driven ones.
+// volume's config. v1 has no event-driven backends.
 //
 //	self-cpu-ms/min   CPU time of dwmbar itself (all threads, ns precision)
 //	child-cpu-ms/min  CPU time of reaped children (wpctl), 10ms tick precision
@@ -373,23 +373,25 @@ func BenchmarkProcess(b *testing.B) {
 	if testing.Short() {
 		b.Skip("skipping process benchmark in -short mode")
 	}
-	benchVolumeBackends(b)
+	benchVolumeBackends(b, 0)
 }
 
 // BenchmarkProcessVolumeChanges is BenchmarkProcess while the volume changes 10
 // times a second, like when dragging a slider: the worst case for event-driven
-// backends. It moves the real default sink's volume down by 1% and back, so it
-// only runs when asked to.
+// backends. It moves the real default sink's volume down by up to 2% and back, so
+// it only runs when asked to.
 func BenchmarkProcessVolumeChanges(b *testing.B) {
 	if os.Getenv("DWMBAR_BENCH_VOLUME_CHANGES") != "1" {
 		b.Skip("DWMBAR_BENCH_VOLUME_CHANGES is not 1")
 	}
 	stop := changeVolume(b)
 	defer stop()
-	benchVolumeBackends(b)
+	// Polling every 200ms shows up to 300. Far fewer: the sink ignores wpctl.
+	benchVolumeBackends(b, 60)
 }
 
-func benchVolumeBackends(b *testing.B) {
+// benchVolumeBackends fails a backend with fewer than minUpdates updates/min.
+func benchVolumeBackends(b *testing.B, minUpdates float64) {
 	v1Bin := benchBinary(b, "DWMBAR_BENCH_BIN", "./cmd/dwmbar")
 	v2Bin := benchBinary(b, "DWMBAR_BENCH_BIN2", "./cmd/dwmbar2")
 	for _, bc := range []struct{ impl, bin, backend string }{
@@ -405,9 +407,20 @@ func benchVolumeBackends(b *testing.B) {
 			if err := tryVolume(bc.backend); err != nil {
 				skipf(b, "%v", err)
 			}
-			benchProcess(b, bc.bin, strings.Replace(losConfigJSON, `"pipewire"`, `"`+bc.backend+`"`, 1))
+			benchProcess(b, bc.bin, volumeConfigJSON(bc.backend), minUpdates)
 		})
 	}
+}
+
+// volumeConfigJSON is the los config with another volume backend.
+func volumeConfigJSON(backend string) string {
+	conf := strings.Replace(losConfigJSON, `"pipewire"`, `"`+backend+`"`, 1)
+	switch backend {
+	case volume.BackendPulseAudioSocket, volume.BackendPulseAudioDBus:
+		// The interval is these backends' heartbeat: at los's 200ms, they'd poll.
+		conf = strings.Replace(conf, `"200ms"`, `"30s"`, 1)
+	}
+	return conf
 }
 
 // tryVolume returns nil once backend gives a volume, or why it doesn't.
@@ -429,7 +442,8 @@ func tryVolume(backend string) error {
 }
 
 // changeVolume changes the default sink's volume every 100ms until stop is
-// called, which restores it. It never goes above the current volume.
+// called, which restores it. It never goes above the current volume. It cycles
+// through 3 levels: with 2, polling every 200ms could always read the same one.
 func changeVolume(b *testing.B) (stop func()) {
 	b.Helper()
 	out, err := exec.Command("wpctl", "get-volume", "@DEFAULT_SINK@").Output()
@@ -444,8 +458,8 @@ func changeVolume(b *testing.B) (stop func()) {
 	if err != nil {
 		b.Fatal(err)
 	}
-	if current < 0.01 {
-		skipf(b, "the volume is 0, raise it first")
+	if current < 0.02 {
+		skipf(b, "the volume is below 2%%, raise it first")
 	}
 	set := func(v float64) error {
 		return exec.Command("wpctl", "set-volume", "@DEFAULT_SINK@", strconv.FormatFloat(v, 'f', 2, 64)).Run()
@@ -462,7 +476,7 @@ func changeVolume(b *testing.B) (stop func()) {
 				return
 			case <-tick.C:
 			}
-			if err := set(current - 0.01*float64((i+1)%2)); err != nil {
+			if err := set(current - 0.01*float64((i+1)%3)); err != nil {
 				b.Errorf("wpctl set-volume: %v", err)
 				return
 			}
@@ -477,7 +491,7 @@ func changeVolume(b *testing.B) (stop func()) {
 	}
 }
 
-func benchProcess(b *testing.B, bin, configJSON string) {
+func benchProcess(b *testing.B, bin, configJSON string, minUpdates float64) {
 	warmup := envDuration(b, "DWMBAR_BENCH_WARMUP", 3*time.Second)
 	window := envDuration(b, "DWMBAR_BENCH_DURATION", 30*time.Second)
 	if info, err := buildinfo.ReadFile(bin); err == nil {
@@ -499,6 +513,9 @@ func benchProcess(b *testing.B, bin, configJSON string) {
 		sum.add(runProcess(b, bin, home, warmup, window))
 	}
 	b.StopTimer()
+	if got := sum.updates / float64(b.N); got < minUpdates {
+		b.Fatalf("%.0f updates/min, want at least %.0f: the volume changes don't reach the bar", got, minUpdates)
+	}
 	sum.report(b, b.N)
 }
 

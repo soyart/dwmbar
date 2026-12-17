@@ -28,19 +28,20 @@ It covers both implementations: v1 (`cmd/dwmbar`) and v2 (`cmd/dwmbar2`).
   plus RSS/HWM and thread count. This one tracks battery impact. It runs
   once for each volume backend.
 - `BenchmarkProcessVolumeChanges`: the same, while the volume changes 10 times a
-  second. It moves your real volume down by 1% and back, so it only runs with
+  second. It moves your real volume down by up to 2% and back, so it only runs with
   `DWMBAR_BENCH_VOLUME_CHANGES=1`.
 
 Backends that don't work on the host are skipped, with the reason printed. With
 PipeWire, expect that for `pulseaudio` and `pulseaudio-dbus`: it has no D-Bus API.
 
 Run them in a real graphical session, so pipewire (`wpctl`) and iwd are reachable.
-Close noisy apps, and plug in or keep the same power profile for all runs.
+Close noisy apps, and run one benchmark at a time. Plug in with a full battery, and
+keep the same power profile for all runs: the clock speed changes the CPU times.
 
-Compare v1 and v2:
+Compare v1 and v2. Use the same Go version for every run you compare: set
+`GOTOOLCHAIN` to pin one, such as `go1.26.8` to compare with the results in PR #3.
 
 ```sh
-export GOTOOLCHAIN=go1.26.8
 go test -run '^$' -bench 'Poller|Volume$|Wifi|Render|Run' -benchmem -count 10 | tee micro.txt
 go test -run '^$' -bench 'Process$' -benchtime 1x -count 6 -timeout 0 | tee proc.txt
 DWMBAR_BENCH_VOLUME_CHANGES=1 go test -run '^$' -bench VolumeChanges -benchtime 1x -count 6 -timeout 0 | tee changes.txt
