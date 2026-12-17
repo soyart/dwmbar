@@ -22,7 +22,7 @@ const (
 )
 
 const (
-	TextInit = "initializing ..."
+	TextInit = "..."
 )
 
 // Field represents a state, identified by kind, and has a value and an error.
