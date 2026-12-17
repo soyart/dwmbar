@@ -2,10 +2,10 @@
 package dwmbar
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"io"
-	"strings"
 	"sync"
 	"time"
 
@@ -22,7 +22,7 @@ type Emit func(fmt.Stringer, error)
 type Provider func(ctx context.Context, emit Emit)
 
 // Slot describes each field's [v1.Kind] and its [Provider]
-// It represents both data and behavior of the field
+// If [v1.Bar] has [v1.Field], then [Layout] has Slot.
 type Slot struct {
 	Kind     v1.Kind
 	Provider Provider
@@ -62,9 +62,12 @@ func Run(ctx context.Context, w io.Writer, layouts <-chan Layout) {
 	wg := sync.WaitGroup{}
 	for { // Each iteration = new bar (ie reload config => new layouts)
 		updates := make(chan v1.Field)
+		texts := make(map[v1.Kind]string) // what each field shows now
 		gen, cancel := context.WithCancel(ctx)
-		// Launch new providers for this layout
-		for _, s := range l.Slots {
+		for i := range l.Slots {
+			s := &l.Slots[i]
+			texts[s.Kind] = v1.Field{Kind: s.Kind}.String() // "<kind>: null"
+			// Launch new providers for this layout
 			wg.Go(func() {
 				s.Provider(gen, func(v fmt.Stringer, err error) {
 					select {
@@ -75,28 +78,12 @@ func Run(ctx context.Context, w io.Writer, layouts <-chan Layout) {
 			})
 		}
 
-		last := ""
-		barValues := make(map[v1.Kind]v1.Field)
 	show:
-		// Listen to changes and reload.
+		// Listen to changes via updates and reload.
+		// If the field update stringifies to the same string, we ignore this update.
 		// If this loop breaks (`break show`) >> shutdown due to ctx canceled or reload
 		for {
-			var b strings.Builder
-			b.WriteString(l.Title)
-			for _, s := range l.Slots {
-				b.WriteString(" | ")
-				b.WriteString(barValues[s.Kind].String()) // zero Field: "initializing ..."
-			}
-			b.WriteByte('\n')
-			if line := b.String(); line != last {
-				io.WriteString(w, line)
-				last = line
-			}
-
 			select {
-			case field := <-updates:
-				barValues[field.Kind] = field
-
 			case <-ctx.Done():
 				break show
 
@@ -107,7 +94,22 @@ func Run(ctx context.Context, w io.Writer, layouts <-chan Layout) {
 				}
 				l = next
 				break show
+
+			case f := <-updates:
+				text := f.String()
+				if text == texts[f.Kind] {
+					continue
+				}
+				texts[f.Kind] = text
 			}
+
+			line := bytes.NewBufferString(l.Title)
+			for _, s := range l.Slots {
+				line.WriteString(" | ")
+				line.WriteString(texts[s.Kind])
+			}
+			line.WriteByte('\n')
+			w.Write(line.Bytes())
 		}
 
 		cancel()  // Cancel the providers
