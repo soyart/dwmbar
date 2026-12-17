@@ -16,6 +16,8 @@ It covers both implementations: v1 (`cmd/dwmbar`) and v2 (`cmd/dwmbar2`).
 
 - `BenchmarkPoller/*`: one poll plus `String()` per op. v2 polls with the same
   getters, except for wifi. Fields the host can't provide are skipped.
+- `BenchmarkVolume`: one volume read with each backend. `pipewire-socket` isn't here,
+  as PipeWire sends it the volume.
 - `BenchmarkWifi`: one wifi read. v1 connects to D-Bus every time, v2 keeps a connection.
 - `BenchmarkRender`: v1's rendering alone.
 - `BenchmarkRun`: the run path, from a field's goroutine to the printed line.
@@ -23,8 +25,14 @@ It covers both implementations: v1 (`cmd/dwmbar`) and v2 (`cmd/dwmbar2`).
 - `BenchmarkProcess`: builds and runs the real binaries for a fixed window, then reads
   steady-state usage from `/proc`, per minute: self/child/total CPU ms, wakeups
   (voluntary context switches), preemptions, minor faults, GC cycles, updates,
-  plus RSS/HWM and thread count. This one tracks battery impact. v2 runs twice:
-  with the same config as v1, and with the event-driven `pipewire-socket` volume.
+  plus RSS/HWM and thread count. This one tracks battery impact. It runs
+  once for each volume backend.
+- `BenchmarkProcessVolumeChanges`: the same, while the volume changes 10 times a
+  second. It moves your real volume down by 1% and back, so it only runs with
+  `DWMBAR_BENCH_VOLUME_CHANGES=1`.
+
+Backends that don't work on the host are skipped, with the reason printed. With
+PipeWire, expect that for `pulseaudio` and `pulseaudio-dbus`: it has no D-Bus API.
 
 Run them in a real graphical session, so pipewire (`wpctl`) and iwd are reachable.
 Close noisy apps, and plug in or keep the same power profile for all runs.
@@ -33,11 +41,14 @@ Compare v1 and v2:
 
 ```sh
 export GOTOOLCHAIN=go1.26.8
-go test -run '^$' -bench 'Poller|Wifi|Render|Run' -benchmem -count 10 | tee micro.txt
-go test -run '^$' -bench Process -benchtime 1x -count 6 -timeout 0 | tee proc.txt
+go test -run '^$' -bench 'Poller|Volume$|Wifi|Render|Run' -benchmem -count 10 | tee micro.txt
+go test -run '^$' -bench 'Process$' -benchtime 1x -count 6 -timeout 0 | tee proc.txt
+DWMBAR_BENCH_VOLUME_CHANGES=1 go test -run '^$' -bench VolumeChanges -benchtime 1x -count 6 -timeout 0 | tee changes.txt
 
 go run golang.org/x/perf/cmd/benchstat@latest -filter '/impl:(v1 OR v2)' -col /impl micro.txt
+go run golang.org/x/perf/cmd/benchstat@latest -filter .name:Volume -col /backend micro.txt
 go run golang.org/x/perf/cmd/benchstat@latest -col /impl,/volume proc.txt
+go run golang.org/x/perf/cmd/benchstat@latest -col /impl,/volume changes.txt
 ```
 
 To compare two commits or toolchains instead, save each one's output to its own

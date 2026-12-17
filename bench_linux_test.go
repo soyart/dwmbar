@@ -8,8 +8,8 @@ package dwmbar_test
 //
 // Two kinds of benchmarks live here:
 //
-//   - BenchmarkPoller/*, BenchmarkWifi, BenchmarkRender, BenchmarkRun:
-//     in-process micro benchmarks of the hot paths. Run with -benchmem.
+//   - BenchmarkPoller/*, BenchmarkVolume, BenchmarkWifi, BenchmarkRender,
+//     BenchmarkRun: in-process micro benchmarks of the hot paths. Run with -benchmem.
 //
 //   - BenchmarkProcess: builds the real binaries, runs them with the los config
 //     (modules/homev4/sway/dwmbar.nix) for a fixed wall-clock window, and
@@ -25,6 +25,7 @@ import (
 	"context"
 	"debug/buildinfo"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -76,7 +77,7 @@ func losConfig(tb testing.TB) config.Config {
 
 func benchPoller(b *testing.B, p dwmbar.Getter) {
 	if _, err := p(); err != nil {
-		b.Skipf("poller unavailable on this host: %v", err)
+		skipf(b, "%v", err)
 	}
 	b.ReportAllocs()
 	b.ResetTimer()
@@ -106,18 +107,41 @@ func BenchmarkPoller(b *testing.B) {
 	b.Run("wifi", func(b *testing.B) { benchPoller(b, wifi.NewGetter(c.Wifi.Settings)) })
 }
 
+// skipf skips b, and says why: without -v, go test drops the skip's message.
+func skipf(b *testing.B, format string, args ...any) {
+	b.Helper()
+	fmt.Fprintf(os.Stderr, "skip %s: %s\n", b.Name(), fmt.Sprintf(format, args...))
+	b.SkipNow()
+}
+
+// BenchmarkVolume measures one volume read with each backend. Both
+// implementations read pipewire and pulseaudio the same way, the others are
+// v2's. pipewire-socket isn't here as it never reads: PipeWire sends the volume.
+func BenchmarkVolume(b *testing.B) {
+	for _, backend := range []string{
+		volume.BackendPipewire,
+		volume.BackendPulseAudio,
+		volume.BackendPulseAudioDBus,
+		volume.BackendPulseAudioSocket,
+	} {
+		b.Run("backend="+backend, func(b *testing.B) {
+			benchProvider(b, volume.New(time.Nanosecond, volume.Args{Backend: backend}))
+		})
+	}
+}
+
 // BenchmarkWifi measures one wifi read. v1's poller connects to D-Bus for every
 // read, v2 re-reads over the connection it keeps.
 func BenchmarkWifi(b *testing.B) {
-	args := losConfig(b).Wifi.Settings
-	b.Run("impl=v1", func(b *testing.B) { benchPoller(b, wifi.NewGetter(args)) })
-	b.Run("impl=v2", func(b *testing.B) {
-		// The heartbeat drives the reads: at 1ns, the next one is always due.
-		benchProvider(b, wifi.New(time.Nanosecond, args))
-	})
+	for _, backend := range []string{wifi.BackendIwd, wifi.BackendNetworkManager} {
+		args := wifi.Args{Backend: backend}
+		b.Run("impl=v1/backend="+backend, func(b *testing.B) { benchPoller(b, wifi.NewGetter(args)) })
+		b.Run("impl=v2/backend="+backend, func(b *testing.B) { benchProvider(b, wifi.New(time.Nanosecond, args)) })
+	}
 }
 
-// benchProvider measures one emit + String() of a provider that emits nonstop.
+// benchProvider measures one emit + String() of a provider that emits nonstop:
+// its interval should be 1ns, so that the next read is always due.
 // The first emit includes connecting, so it's not measured.
 func benchProvider(b *testing.B, p v2.Provider) {
 	ctx, cancel := context.WithCancel(context.Background())
@@ -145,7 +169,7 @@ func benchProvider(b *testing.B, p v2.Provider) {
 		}
 	})
 	if failed != nil && n < 0 {
-		b.Skipf("provider unavailable on this host: %v", failed)
+		skipf(b, "%v", failed)
 	}
 	if failed != nil {
 		b.Fatal(failed)
@@ -314,6 +338,7 @@ func (w *fullBarWriter) Write(p []byte) (int, error) {
 //	DWMBAR_BENCH_WARMUP    ignored startup window per run (default 3s)
 //	DWMBAR_BENCH_BIN       use this prebuilt v1 binary instead of building one
 //	DWMBAR_BENCH_BIN2      same, for v2
+//	DWMBAR_BENCH_VOLUME_CHANGES  set to 1 to run BenchmarkProcessVolumeChanges
 func envDuration(b *testing.B, key string, def time.Duration) time.Duration {
 	v := os.Getenv(key)
 	if v == "" {
@@ -329,9 +354,10 @@ func envDuration(b *testing.B, key string, def time.Duration) time.Duration {
 // BenchmarkProcess runs the real binaries and reports steady-state resource
 // usage, normalized per minute of wall-clock time.
 //
-// volume=pipewire is the los config as is: both poll by running wpctl, so the
-// difference is the run path and wifi. volume=pipewire-socket only changes the
-// volume backend to the event-driven one, which v1 doesn't have.
+// It runs once for each volume backend that works on this host.
+// volume=pipewire is the los config as is: both implementations poll by running
+// wpctl, so the difference is the run path and wifi. The others only change the
+// volume backend. v1 has no event-driven ones.
 //
 //	self-cpu-ms/min   CPU time of dwmbar itself (all threads, ns precision)
 //	child-cpu-ms/min  CPU time of reaped children (wpctl), 10ms tick precision
@@ -347,13 +373,108 @@ func BenchmarkProcess(b *testing.B) {
 	if testing.Short() {
 		b.Skip("skipping process benchmark in -short mode")
 	}
+	benchVolumeBackends(b)
+}
+
+// BenchmarkProcessVolumeChanges is BenchmarkProcess while the volume changes 10
+// times a second, like when dragging a slider: the worst case for event-driven
+// backends. It moves the real default sink's volume down by 1% and back, so it
+// only runs when asked to.
+func BenchmarkProcessVolumeChanges(b *testing.B) {
+	if os.Getenv("DWMBAR_BENCH_VOLUME_CHANGES") != "1" {
+		b.Skip("DWMBAR_BENCH_VOLUME_CHANGES is not 1")
+	}
+	stop := changeVolume(b)
+	defer stop()
+	benchVolumeBackends(b)
+}
+
+func benchVolumeBackends(b *testing.B) {
 	v1Bin := benchBinary(b, "DWMBAR_BENCH_BIN", "./cmd/dwmbar")
 	v2Bin := benchBinary(b, "DWMBAR_BENCH_BIN2", "./cmd/dwmbar2")
-	socketConfigJSON := strings.Replace(losConfigJSON, `"pipewire"`, `"pipewire-socket"`, 1)
+	for _, bc := range []struct{ impl, bin, backend string }{
+		{"v1", v1Bin, volume.BackendPipewire},
+		{"v2", v2Bin, volume.BackendPipewire},
+		{"v2", v2Bin, volume.BackendPipewireSocket},
+		{"v2", v2Bin, volume.BackendPulseAudioSocket},
+		{"v2", v2Bin, volume.BackendPulseAudioDBus},
+		{"v1", v1Bin, volume.BackendPulseAudio},
+		{"v2", v2Bin, volume.BackendPulseAudio},
+	} {
+		b.Run("impl="+bc.impl+"/volume="+bc.backend, func(b *testing.B) {
+			if err := tryVolume(bc.backend); err != nil {
+				skipf(b, "%v", err)
+			}
+			benchProcess(b, bc.bin, strings.Replace(losConfigJSON, `"pipewire"`, `"`+bc.backend+`"`, 1))
+		})
+	}
+}
 
-	b.Run("impl=v1/volume=pipewire", func(b *testing.B) { benchProcess(b, v1Bin, losConfigJSON) })
-	b.Run("impl=v2/volume=pipewire", func(b *testing.B) { benchProcess(b, v2Bin, losConfigJSON) })
-	b.Run("impl=v2/volume=pipewire-socket", func(b *testing.B) { benchProcess(b, v2Bin, socketConfigJSON) })
+// tryVolume returns nil once backend gives a volume, or why it doesn't.
+// v1's backends are in v2 too, with the same getters.
+func tryVolume(backend string) error {
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	err := errors.New("no volume after 3s")
+	volume.New(time.Second, volume.Args{Backend: backend})(ctx, func(_ fmt.Stringer, e error) {
+		if ctx.Err() != nil {
+			return
+		}
+		err = e
+		if e == nil {
+			cancel()
+		}
+	})
+	return err
+}
+
+// changeVolume changes the default sink's volume every 100ms until stop is
+// called, which restores it. It never goes above the current volume.
+func changeVolume(b *testing.B) (stop func()) {
+	b.Helper()
+	out, err := exec.Command("wpctl", "get-volume", "@DEFAULT_SINK@").Output()
+	if err != nil {
+		skipf(b, "wpctl get-volume: %v", err)
+	}
+	f := strings.Fields(string(out)) // Volume: 0.50 [MUTED]
+	if len(f) < 2 {
+		b.Fatalf("unexpected wpctl output: %q", out)
+	}
+	current, err := strconv.ParseFloat(f[1], 64)
+	if err != nil {
+		b.Fatal(err)
+	}
+	if current < 0.01 {
+		skipf(b, "the volume is 0, raise it first")
+	}
+	set := func(v float64) error {
+		return exec.Command("wpctl", "set-volume", "@DEFAULT_SINK@", strconv.FormatFloat(v, 'f', 2, 64)).Run()
+	}
+
+	done, stopped := make(chan struct{}), make(chan struct{})
+	go func() {
+		defer close(stopped)
+		tick := time.NewTicker(100 * time.Millisecond)
+		defer tick.Stop()
+		for i := 0; ; i++ {
+			select {
+			case <-done:
+				return
+			case <-tick.C:
+			}
+			if err := set(current - 0.01*float64((i+1)%2)); err != nil {
+				b.Errorf("wpctl set-volume: %v", err)
+				return
+			}
+		}
+	}()
+	return func() {
+		close(done)
+		<-stopped
+		if err := set(current); err != nil {
+			b.Errorf("restore volume %.2f: %v", current, err)
+		}
+	}
 }
 
 func benchProcess(b *testing.B, bin, configJSON string) {
