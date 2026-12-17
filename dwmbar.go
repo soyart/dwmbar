@@ -21,6 +21,10 @@ const (
 	KindWifi
 )
 
+const (
+	TextInit = "initializing ..."
+)
+
 // Field represents a state, identified by kind, and has a value and an error.
 // Field is displayed as Value.String() or err.Error() if Err is not nil.
 type Field struct {
@@ -94,7 +98,13 @@ func (f Field) String() string {
 			err := fmt.Errorf("unexpected kind==0 from non-empty field: value=%v, err=%v", f.Value, f.Err)
 			panic(err.Error())
 		}
-		return "initializing ..."
+		return TextInit
+	}
+
+	// Kind initialized
+
+	if f.Value == nil && f.Err == nil {
+		return fmt.Sprintf("%s: %s", f.Kind.String(), TextInit)
 	}
 	if f.Err != nil {
 		return fmt.Sprintf("%s: %s", f.Kind.String(), f.Err.Error())

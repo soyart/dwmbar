@@ -2,10 +2,10 @@
 package dwmbar
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"io"
-	"strings"
 	"sync"
 	"time"
 
@@ -62,9 +62,12 @@ func Run(ctx context.Context, w io.Writer, layouts <-chan Layout) {
 	wg := sync.WaitGroup{}
 	for { // Each iteration = new bar (ie reload config => new layouts)
 		updates := make(chan v1.Field)
+		texts := make(map[v1.Kind]string) // what each field shows now
 		gen, cancel := context.WithCancel(ctx)
-		// Launch new providers for this layout
-		for _, s := range l.Slots {
+		for i := range l.Slots {
+			s := &l.Slots[i]
+			texts[s.Kind] = v1.Field{Kind: s.Kind}.String() // "<kind>: null"
+			// Launch new providers for this layout
 			wg.Go(func() {
 				s.Provider(gen, func(v fmt.Stringer, err error) {
 					select {
@@ -75,22 +78,18 @@ func Run(ctx context.Context, w io.Writer, layouts <-chan Layout) {
 			})
 		}
 
-		texts := make(map[v1.Kind]string)
 	show:
 		// Listen to changes via updates and reload.
 		// If the field update stringifies to the same string, we ignore this update.
 		// If this loop breaks (`break show`) >> shutdown due to ctx canceled or reload
 		for {
 			select {
-			case field := <-updates:
-				text := field.String()
-				if text == texts[field.Kind] {
+			case f := <-updates:
+				text := f.String()
+				if text == texts[f.Kind] {
 					continue
 				}
-				texts[field.Kind] = text
-
-			case <-ctx.Done():
-				break show
+				texts[f.Kind] = text
 
 			case next, ok := <-layouts:
 				if !ok { // layouts chan closed, keep current layouts
@@ -99,16 +98,18 @@ func Run(ctx context.Context, w io.Writer, layouts <-chan Layout) {
 				}
 				l = next
 				break show
+
+			case <-ctx.Done():
+				break show
 			}
 
-			var b strings.Builder
-			b.WriteString(l.Title)
+			line := bytes.NewBufferString(l.Title)
 			for _, s := range l.Slots {
-				b.WriteString(" | ")
-				b.WriteString(texts[s.Kind])
+				line.WriteString(" | ")
+				line.WriteString(texts[s.Kind])
 			}
-			b.WriteByte('\n')
-			io.WriteString(w, b.String())
+			line.WriteByte('\n')
+			w.Write(line.Bytes())
 		}
 
 		cancel()  // Cancel the providers

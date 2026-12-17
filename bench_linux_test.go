@@ -321,7 +321,7 @@ type fullBarWriter struct {
 }
 
 func (w *fullBarWriter) Write(p []byte) (int, error) {
-	if !w.done && !bytes.Contains(p, []byte("initializing")) {
+	if !w.done && len(badFields(string(p))) == 0 {
 		w.done = true
 		close(w.full)
 	}
