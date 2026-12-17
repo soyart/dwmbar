@@ -100,17 +100,11 @@ func (f Field) String() string {
 		}
 		return TextInit
 	}
-
-	// Kind initialized
-
 	if f.Value == nil && f.Err == nil {
 		return fmt.Sprintf("%s: %s", f.Kind.String(), TextInit)
 	}
 	if f.Err != nil {
 		return fmt.Sprintf("%s: %s", f.Kind.String(), f.Err.Error())
-	}
-	if f.Value == nil {
-		return fmt.Sprintf("%s: null", f.Kind.String())
 	}
 	return f.Value.String()
 }

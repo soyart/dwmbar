@@ -22,7 +22,7 @@ type Emit func(fmt.Stringer, error)
 type Provider func(ctx context.Context, emit Emit)
 
 // Slot describes each field's [v1.Kind] and its [Provider]
-// It represents both data and behavior of the field
+// If [v1.Bar] has [v1.Field], then [Layout] has Slot.
 type Slot struct {
 	Kind     v1.Kind
 	Provider Provider
@@ -84,12 +84,8 @@ func Run(ctx context.Context, w io.Writer, layouts <-chan Layout) {
 		// If this loop breaks (`break show`) >> shutdown due to ctx canceled or reload
 		for {
 			select {
-			case f := <-updates:
-				text := f.String()
-				if text == texts[f.Kind] {
-					continue
-				}
-				texts[f.Kind] = text
+			case <-ctx.Done():
+				break show
 
 			case next, ok := <-layouts:
 				if !ok { // layouts chan closed, keep current layouts
@@ -99,8 +95,12 @@ func Run(ctx context.Context, w io.Writer, layouts <-chan Layout) {
 				l = next
 				break show
 
-			case <-ctx.Done():
-				break show
+			case f := <-updates:
+				text := f.String()
+				if text == texts[f.Kind] {
+					continue
+				}
+				texts[f.Kind] = text
 			}
 
 			line := bytes.NewBufferString(l.Title)
