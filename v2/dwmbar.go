@@ -75,15 +75,19 @@ func Run(ctx context.Context, w io.Writer, layouts <-chan Layout) {
 			})
 		}
 
-		last := ""
-		barValues := make(map[v1.Kind]v1.Field)
+		texts := make(map[v1.Kind]string)
 	show:
-		// Listen to changes and reload.
+		// Listen to changes via updates and reload.
+		// If the field update stringifies to the same string, we ignore this update.
 		// If this loop breaks (`break show`) >> shutdown due to ctx canceled or reload
 		for {
 			select {
 			case field := <-updates:
-				barValues[field.Kind] = field
+				text := field.String()
+				if text == texts[field.Kind] {
+					continue
+				}
+				texts[field.Kind] = text
 
 			case <-ctx.Done():
 				break show
@@ -101,13 +105,10 @@ func Run(ctx context.Context, w io.Writer, layouts <-chan Layout) {
 			b.WriteString(l.Title)
 			for _, s := range l.Slots {
 				b.WriteString(" | ")
-				b.WriteString(barValues[s.Kind].String()) // zero Field: "initializing ..."
+				b.WriteString(texts[s.Kind])
 			}
 			b.WriteByte('\n')
-			if line := b.String(); line != last {
-				io.WriteString(w, line)
-				last = line
-			}
+			io.WriteString(w, b.String())
 		}
 
 		cancel()  // Cancel the providers
