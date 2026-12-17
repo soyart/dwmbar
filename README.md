@@ -12,34 +12,41 @@ However, it consumers more *idle* memory than the shell version.
 ## Benchmarks (Linux only)
 
 `bench_linux_test.go` runs with the los config (`modules/homev4/sway/dwmbar.nix`).
+It covers both implementations: v1 (`cmd/dwmbar`) and v2 (`cmd/dwmbar2`).
 
-- `BenchmarkPoller/*`, `BenchmarkRender`: in-process micro benchmarks (one poll
-  plus `String()` per op). Fields the host can't provide are skipped.
-- `BenchmarkProcess`: builds and runs the real binary for a fixed window, then reads
+- `BenchmarkPoller/*`: one poll plus `String()` per op. v2 polls with the same
+  getters, except for wifi. Fields the host can't provide are skipped.
+- `BenchmarkWifi`: one wifi read. v1 connects to D-Bus every time, v2 keeps a connection.
+- `BenchmarkRender`: v1's rendering alone.
+- `BenchmarkRun`: the run path, from a field's goroutine to the printed line.
+  `value=new` prints, `value=same` is a poll that found no change.
+- `BenchmarkProcess`: builds and runs the real binaries for a fixed window, then reads
   steady-state usage from `/proc`, per minute: self/child/total CPU ms, wakeups
   (voluntary context switches), preemptions, minor faults, GC cycles, updates,
-  plus RSS/HWM and thread count. This one tracks battery impact.
+  plus RSS/HWM and thread count. This one tracks battery impact. v2 runs twice:
+  with the same config as v1, and with the event-driven `pipewire-socket` volume.
 
 Run them in a real graphical session, so pipewire (`wpctl`) and iwd are reachable.
-Close noisy apps, and plug in or keep the same power profile for both runs.
+Close noisy apps, and plug in or keep the same power profile for all runs.
+
+Compare v1 and v2:
 
 ```sh
-# Old: commit before the go.mod upgrade, built with Go 1.21
-git checkout <commit-before-upgrade>
-GOTOOLCHAIN=go1.21.13 go test -run '^$' -bench 'Poller|Render' -benchmem -count 10 | tee old-micro.txt
-GOTOOLCHAIN=go1.21.13 go test -run '^$' -bench Process -benchtime 1x -count 6 -timeout 0 | tee old-proc.txt
+export GOTOOLCHAIN=go1.26.8
+go test -run '^$' -bench 'Poller|Wifi|Render|Run' -benchmem -count 10 | tee micro.txt
+go test -run '^$' -bench Process -benchtime 1x -count 6 -timeout 0 | tee proc.txt
 
-# New: upgraded go.mod, built with Go >= 1.26
-git checkout bench-go-upgrade
-go test -run '^$' -bench 'Poller|Render' -benchmem -count 10 | tee new-micro.txt
-go test -run '^$' -bench Process -benchtime 1x -count 6 -timeout 0 | tee new-proc.txt
-
-go run golang.org/x/perf/cmd/benchstat@latest old-micro.txt new-micro.txt
-go run golang.org/x/perf/cmd/benchstat@latest old-proc.txt new-proc.txt
+go run golang.org/x/perf/cmd/benchstat@latest -filter '/impl:(v1 OR v2)' -col /impl micro.txt
+go run golang.org/x/perf/cmd/benchstat@latest -col /impl,/volume proc.txt
 ```
 
-Settings (env): `DWMBAR_BENCH_DURATION` (measured window, default `30s`),
-`DWMBAR_BENCH_WARMUP` (default `3s`), and `DWMBAR_BENCH_BIN` (benchmark a prebuilt
-binary, such as the Nix-built one, instead of building it).
+To compare two commits or toolchains instead, save each one's output to its own
+file, and run `benchstat old.txt new.txt`.
 
-In `BenchmarkProcess`, `ns/op` is just the wall-clock window. Ignore it.
+`BenchmarkProcess` warns about fields that had no value at the end of the window:
+fix those first, or the results aren't comparable. Its `ns/op` is just the
+wall-clock window. Ignore it.
+
+Settings (env): `DWMBAR_BENCH_DURATION` (measured window, default `30s`),
+`DWMBAR_BENCH_WARMUP` (default `3s`), and `DWMBAR_BENCH_BIN` / `DWMBAR_BENCH_BIN2`
+(benchmark a prebuilt v1 / v2 binary, such as the Nix-built one, instead of building it).
