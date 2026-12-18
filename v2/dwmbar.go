@@ -53,6 +53,7 @@ func Run(ctx context.Context, w io.Writer, layouts <-chan Layout) {
 	select {
 	case <-ctx.Done():
 		return
+
 	case first, ok := <-layouts:
 		if !ok {
 			return // closed before any layout: nothing to show
@@ -60,9 +61,14 @@ func Run(ctx context.Context, w io.Writer, layouts <-chan Layout) {
 		l = first
 	}
 
-	wg := sync.WaitGroup{}
+	type update struct {
+		kind v1.Kind
+		text string
+	}
+
+	var wg sync.WaitGroup
 	for { // Each iteration = new bar (ie reload config => new layouts)
-		updates := make(chan v1.Field)
+		updates := make(chan update)
 		texts := make(map[v1.Kind]string) // what each field shows now
 		gen, cancel := context.WithCancel(ctx)
 		for i := range l.Slots {
@@ -92,8 +98,8 @@ func Run(ctx context.Context, w io.Writer, layouts <-chan Layout) {
 					last = text
 
 					select {
-					case updates <- field:
 					case <-gen.Done():
+					case updates <- update{kind: s.Kind, text: text}:
 					}
 				})
 			})
@@ -116,12 +122,11 @@ func Run(ctx context.Context, w io.Writer, layouts <-chan Layout) {
 				l = next
 				break show
 
-			case f := <-updates:
-				text := f.String()
-				if text == texts[f.Kind] {
+			case u := <-updates:
+				if u.text == texts[u.kind] {
 					continue
 				}
-				texts[f.Kind] = text
+				texts[u.kind] = u.text
 			}
 
 			line := bytes.NewBufferString(l.Title)
