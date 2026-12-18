@@ -4,6 +4,7 @@ package dwmbar
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"sync"
@@ -128,9 +129,23 @@ func Poll(interval time.Duration, getter func() (fmt.Stringer, error)) Provider 
 		interval = time.Second * 5
 	}
 	return func(ctx context.Context, emit Emit) {
+		last := ""
 		tick := time.Tick(interval)
 		for {
-			emit(getter())
+			text := ""
+			v, err := getter()
+			switch {
+			case err != nil:
+				text = err.Error()
+			case v != nil:
+				text = v.String()
+			}
+
+			if text != last {
+				emit(v, err)
+				last = text
+			}
+
 			select {
 			case <-tick:
 			case <-ctx.Done():
@@ -147,16 +162,34 @@ func Poll(interval time.Duration, getter func() (fmt.Stringer, error)) Provider 
 func Watch(session func(ctx context.Context, emit Emit) error) Provider {
 	const delay = time.Second * 5
 	return func(ctx context.Context, emit Emit) {
+		last := ""
 		for { // Each iteration is a new connection
-			err := session(ctx, emit)
+			err := session(ctx, func(v fmt.Stringer, emitErr error) {
+				text := ""
+				switch {
+				case emitErr != nil:
+					text = emitErr.Error()
+				case v != nil:
+					text = v.String()
+				}
+				if text != last {
+					emit(v, emitErr)
+					last = text
+				}
+			})
 
-			// Check if ctx's been canceled
+			// Check if ctx's been canceled (e.g. app killed or reload config)
 			if ctx.Err() != nil {
 				return
 			}
-			// If ctx's not canceled, then errors happened inside session
+
+			// If ctx's not canceled, then session returned on its own accord, maybe due to some unrecoverable errors
 			// Emit this error to bar
+			if err == nil {
+				err = errors.New("session stopped") // session returns nil error (stopped connection), but did not have error msg
+			}
 			emit(nil, err)
+			last = err.Error()
 
 			select {
 			case <-time.After(delay):
