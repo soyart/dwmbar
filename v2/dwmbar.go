@@ -71,9 +71,7 @@ func Run(ctx context.Context, w io.Writer, layouts <-chan Layout) {
 		updates := make(chan update)
 		texts := make(map[v1.Kind]string) // what each field shows now
 		gen, cancel := context.WithCancel(ctx)
-		for i := range l.Slots {
-			s := &l.Slots[i]
-
+		for _, s := range l.Slots {
 			placeholder := v1.Field{Kind: s.Kind}.String() // "<kind>: ..."
 			texts[s.Kind] = placeholder
 
@@ -111,6 +109,9 @@ func Run(ctx context.Context, w io.Writer, layouts <-chan Layout) {
 		// If this loop breaks (`break show`) >> shutdown due to ctx canceled or reload
 		for {
 			select {
+			case u := <-updates:
+				texts[u.kind] = u.text
+
 			case <-ctx.Done():
 				break show
 
@@ -121,12 +122,6 @@ func Run(ctx context.Context, w io.Writer, layouts <-chan Layout) {
 				}
 				l = next
 				break show
-
-			case u := <-updates:
-				if u.text == texts[u.kind] {
-					continue
-				}
-				texts[u.kind] = u.text
 			}
 
 			line := bytes.NewBufferString(l.Title)
