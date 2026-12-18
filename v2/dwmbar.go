@@ -66,11 +66,11 @@ func Run(ctx context.Context, w io.Writer, layouts <-chan Layout) {
 		text string
 	}
 
-	var wg sync.WaitGroup
 	for { // Each iteration = new bar (ie reload config => new layouts)
+		var wg sync.WaitGroup
 		updates := make(chan update)
 		texts := make(map[v1.Kind]string) // what each field shows now
-		gen, cancel := context.WithCancel(ctx)
+		gen, genCancel := context.WithCancel(ctx)
 		for _, s := range l.Slots {
 			placeholder := v1.Field{Kind: s.Kind}.String() // "<kind>: ..."
 			texts[s.Kind] = placeholder
@@ -104,10 +104,20 @@ func Run(ctx context.Context, w io.Writer, layouts <-chan Layout) {
 		}
 
 	show:
+		// Render from texts
+		//
 		// Listen to changes via updates and reload.
 		// If the field update stringifies to the same string, we ignore this update.
 		// If this loop breaks (`break show`) >> shutdown due to ctx canceled or reload
 		for {
+			line := bytes.NewBufferString(l.Title)
+			for _, s := range l.Slots {
+				line.WriteString(" | ")
+				line.WriteString(texts[s.Kind])
+			}
+			line.WriteByte('\n')
+			w.Write(line.Bytes())
+
 			select {
 			case u := <-updates:
 				texts[u.kind] = u.text
@@ -123,18 +133,10 @@ func Run(ctx context.Context, w io.Writer, layouts <-chan Layout) {
 				l = next
 				break show
 			}
-
-			line := bytes.NewBufferString(l.Title)
-			for _, s := range l.Slots {
-				line.WriteString(" | ")
-				line.WriteString(texts[s.Kind])
-			}
-			line.WriteByte('\n')
-			w.Write(line.Bytes())
 		}
 
-		cancel()  // Cancel the providers
-		wg.Wait() // Wait until all providers returned
+		genCancel() // Cancel the providers
+		wg.Wait()   // Wait until all providers returned
 
 		// App exiting
 		if err := ctx.Err(); err != nil {
