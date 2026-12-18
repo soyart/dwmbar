@@ -67,12 +67,32 @@ func Run(ctx context.Context, w io.Writer, layouts <-chan Layout) {
 		gen, cancel := context.WithCancel(ctx)
 		for i := range l.Slots {
 			s := &l.Slots[i]
-			texts[s.Kind] = v1.Field{Kind: s.Kind}.String() // "<kind>: null"
+
+			placeholder := v1.Field{Kind: s.Kind}.String() // "<kind>: ..."
+			texts[s.Kind] = placeholder
+
 			// Launch new providers for this layout
+			//
+			// The [Emit] func sent to s.Provider only ever sends data if it's changed.
 			wg.Go(func() {
+				var mu sync.Mutex
+				last := placeholder
 				s.Provider(gen, func(v fmt.Stringer, err error) {
+					field := v1.Field{
+						Kind:  s.Kind,
+						Value: v,
+						Err:   err,
+					}
+					text := field.String()
+					mu.Lock()
+					defer mu.Unlock()
+					if text == last {
+						return
+					}
+					last = text
+
 					select {
-					case updates <- v1.Field{Kind: s.Kind, Value: v, Err: err}:
+					case updates <- field:
 					case <-gen.Done():
 					}
 				})
@@ -129,23 +149,9 @@ func Poll(interval time.Duration, getter func() (fmt.Stringer, error)) Provider 
 		interval = time.Second * 5
 	}
 	return func(ctx context.Context, emit Emit) {
-		last := ""
 		tick := time.Tick(interval)
 		for {
-			text := ""
-			v, err := getter()
-			switch {
-			case err != nil:
-				text = err.Error()
-			case v != nil:
-				text = v.String()
-			}
-
-			if text != last {
-				emit(v, err)
-				last = text
-			}
-
+			emit(getter())
 			select {
 			case <-tick:
 			case <-ctx.Done():
@@ -162,21 +168,8 @@ func Poll(interval time.Duration, getter func() (fmt.Stringer, error)) Provider 
 func Watch(session func(ctx context.Context, emit Emit) error) Provider {
 	const delay = time.Second * 5
 	return func(ctx context.Context, emit Emit) {
-		last := ""
 		for { // Each iteration is a new connection
-			err := session(ctx, func(v fmt.Stringer, emitErr error) {
-				text := ""
-				switch {
-				case emitErr != nil:
-					text = emitErr.Error()
-				case v != nil:
-					text = v.String()
-				}
-				if text != last {
-					emit(v, emitErr)
-					last = text
-				}
-			})
+			err := session(ctx, emit)
 
 			// Check if ctx's been canceled (e.g. app killed or reload config)
 			if ctx.Err() != nil {
@@ -189,7 +182,6 @@ func Watch(session func(ctx context.Context, emit Emit) error) Provider {
 				err = errors.New("session stopped") // session returns nil error (stopped connection), but did not have error msg
 			}
 			emit(nil, err)
-			last = err.Error()
 
 			select {
 			case <-time.After(delay):
