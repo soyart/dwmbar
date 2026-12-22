@@ -82,12 +82,7 @@ func Run(ctx context.Context, w io.Writer, layouts <-chan Layout) {
 				var mu sync.Mutex
 				last := placeholder
 				s.Provider(gen, func(v fmt.Stringer, err error) {
-					field := v1.Field{
-						Kind:  s.Kind,
-						Value: v,
-						Err:   err,
-					}
-					text := field.String()
+					text := v1.Field{Kind: s.Kind, Value: v, Err: err}.String()
 					mu.Lock()
 					defer mu.Unlock()
 					if text == last {
