@@ -61,19 +61,18 @@ func Run(ctx context.Context, w io.Writer, layouts <-chan Layout) {
 		l = first
 	}
 
-	type update struct {
-		kind v1.Kind
-		text string
-	}
-
 	for { // Each iteration = new bar (ie reload config => new layouts)
+		slotTexts := make([]string, len(l.Slots)) // what each field shows now
+		updates := make(chan struct {
+			idx  int
+			text string
+		}) // Used to update texts
+
 		var wg sync.WaitGroup
-		updates := make(chan update)
-		texts := make(map[v1.Kind]string) // what each field shows now
 		gen, genCancel := context.WithCancel(ctx)
-		for _, s := range l.Slots {
+		for i, s := range l.Slots {
 			placeholder := v1.Field{Kind: s.Kind}.String() // "<kind>: ..."
-			texts[s.Kind] = placeholder
+			slotTexts[i] = placeholder
 
 			// Launch new providers for this layout
 			//
@@ -92,7 +91,13 @@ func Run(ctx context.Context, w io.Writer, layouts <-chan Layout) {
 
 					select {
 					case <-gen.Done():
-					case updates <- update{kind: s.Kind, text: text}:
+					case updates <- struct {
+						idx  int
+						text string
+					}{
+						idx:  i,
+						text: text,
+					}:
 					}
 				})
 			})
@@ -106,16 +111,16 @@ func Run(ctx context.Context, w io.Writer, layouts <-chan Layout) {
 		// If this loop breaks (`break show`) >> shutdown due to ctx canceled or reload
 		for {
 			line := bytes.NewBufferString(l.Title)
-			for _, s := range l.Slots {
+			for i := range l.Slots {
 				line.WriteString(" | ")
-				line.WriteString(texts[s.Kind])
+				line.WriteString(slotTexts[i])
 			}
 			line.WriteByte('\n')
 			w.Write(line.Bytes())
 
 			select {
 			case u := <-updates:
-				texts[u.kind] = u.text
+				slotTexts[u.idx] = u.text
 
 			case <-ctx.Done():
 				break show
