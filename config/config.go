@@ -84,6 +84,10 @@ type WithInterval[T any] struct {
 	Settings T        `json:"settings"`
 }
 
+func (w WithInterval[T]) IntervalDuration() time.Duration {
+	return w.Interval.Duration()
+}
+
 // duration wraps time.duration with flexible JSON unmarshaling.
 // Accepts: "1s", "500ms", "5m" (Go duration strings) or numbers (seconds).
 type duration time.Duration

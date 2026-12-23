@@ -117,37 +117,37 @@ func provider(k dwmbar.Kind, c config.Config) v2.Provider {
 	switch k {
 	case dwmbar.KindVolume:
 		return volume.New(
-			c.Volume.Interval.Duration(),
+			c.Volume.IntervalDuration(),
 			c.Volume.Settings,
 		)
 	case dwmbar.KindWifi:
 		return wifi.New(
-			c.Wifi.Interval.Duration(),
+			c.Wifi.IntervalDuration(),
 			c.Wifi.Settings,
 		)
 	case dwmbar.KindClock:
 		return clock.New(
-			c.Clock.Interval.Duration(),
+			c.Clock.IntervalDuration(),
 			c.Clock.Settings,
 		)
 	case dwmbar.KindFans:
 		return fans.New(
-			c.Fans.Interval.Duration(),
+			c.Fans.IntervalDuration(),
 			c.Fans.Settings,
 		)
 	case dwmbar.KindBattery:
 		return battery.New(
-			c.Battery.Interval.Duration(),
+			c.Battery.IntervalDuration(),
 			c.Battery.Settings,
 		)
 	case dwmbar.KindBrightness:
 		return brightness.New(
-			c.Brightness.Interval.Duration(),
+			c.Brightness.IntervalDuration(),
 			c.Brightness.Settings,
 		)
 	case dwmbar.KindTemperatures:
 		return temperatures.New(
-			c.Temperatures.Interval.Duration(),
+			c.Temperatures.IntervalDuration(),
 			c.Temperatures.Settings,
 		)
 	}

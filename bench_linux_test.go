@@ -46,6 +46,7 @@ import (
 	"dwmbar/config"
 	"dwmbar/fans"
 	"dwmbar/temperatures"
+	v1 "dwmbar/v1"
 	v2 "dwmbar/v2"
 	"dwmbar/volume"
 	"dwmbar/wifi"
@@ -75,7 +76,7 @@ func losConfig(tb testing.TB) config.Config {
 // Micro benchmarks
 // ---------------------------------------------------------------------------
 
-func benchPoller(b *testing.B, p dwmbar.Getter) {
+func benchPoller(b *testing.B, p v1.Getter) {
 	if _, err := p(); err != nil {
 		skipf(b, "%v", err)
 	}
@@ -203,8 +204,8 @@ func benchValues() map[dwmbar.Kind]fmt.Stringer {
 	}
 }
 
-func benchBar(display []dwmbar.Kind) dwmbar.Bar {
-	bar := dwmbar.Bar{Title: "bench@host", Values: dwmbar.NewStates(display)}
+func benchBar(display []dwmbar.Kind) v1.Bar {
+	bar := v1.Bar{Title: "bench@host", Values: v1.Init(display)}
 	for k, v := range benchValues() {
 		bar.Values.Set(dwmbar.Field{Kind: k, Value: v})
 	}

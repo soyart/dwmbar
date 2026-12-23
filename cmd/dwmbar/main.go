@@ -34,7 +34,7 @@ func run(c config.Config) {
 				k,
 				updates,
 				clock.NewGetter(c.Clock.Settings),
-				c.Clock.Interval.Duration(),
+				c.Clock.IntervalDuration(),
 			)
 
 		case dwmbar.KindVolume:
@@ -42,7 +42,7 @@ func run(c config.Config) {
 				k,
 				updates,
 				volume.NewGetter(c.Volume.Settings),
-				c.Volume.Interval.Duration(),
+				c.Volume.IntervalDuration(),
 			)
 
 		case dwmbar.KindFans:
@@ -50,7 +50,7 @@ func run(c config.Config) {
 				k,
 				updates,
 				fans.NewGetter(c.Fans.Settings),
-				c.Fans.Interval.Duration(),
+				c.Fans.IntervalDuration(),
 			)
 
 		case dwmbar.KindBattery:
@@ -58,7 +58,7 @@ func run(c config.Config) {
 				k,
 				updates,
 				battery.NewGetter(c.Battery.Settings),
-				c.Battery.Interval.Duration(),
+				c.Battery.IntervalDuration(),
 			)
 
 		case dwmbar.KindBrightness:
@@ -66,7 +66,7 @@ func run(c config.Config) {
 				k,
 				updates,
 				brightness.NewGetter(c.Brightness.Settings),
-				c.Brightness.Interval.Duration(),
+				c.Brightness.IntervalDuration(),
 			)
 
 		case dwmbar.KindTemperatures:
@@ -74,7 +74,7 @@ func run(c config.Config) {
 				k,
 				updates,
 				temperatures.NewGetter(c.Temperatures.Settings),
-				c.Temperatures.Interval.Duration(),
+				c.Temperatures.IntervalDuration(),
 			)
 
 		case dwmbar.KindWifi:
@@ -89,7 +89,7 @@ func run(c config.Config) {
 				k,
 				updates,
 				wifi.NewGetter(c.Wifi.Settings),
-				c.Wifi.Interval.Duration(),
+				c.Wifi.IntervalDuration(),
 			)
 		}
 	}
