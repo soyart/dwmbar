@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"time"
 
-	"dwmbar"
+	v1 "dwmbar/v1"
 )
 
 const LayoutDefault = "Monday, Jan 02 > 15:04"
@@ -22,7 +22,7 @@ func (c clock) String() string {
 	return c.now.Format(c.layout)
 }
 
-func NewGetter(args Args) dwmbar.Getter {
+func NewGetter(args Args) v1.Getter {
 	layout := args.Layout
 	if layout == "" {
 		layout = LayoutDefault

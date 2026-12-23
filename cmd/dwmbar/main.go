@@ -4,6 +4,7 @@ import (
 	"os"
 
 	"dwmbar"
+	v1 "dwmbar/v1"
 
 	"dwmbar/battery"
 	"dwmbar/brightness"
@@ -29,7 +30,7 @@ func run(c config.Config) {
 	for _, k := range display {
 		switch k {
 		case dwmbar.KindClock:
-			go dwmbar.Poll(
+			go v1.Poll(
 				k,
 				updates,
 				clock.NewGetter(c.Clock.Settings),
@@ -37,7 +38,7 @@ func run(c config.Config) {
 			)
 
 		case dwmbar.KindVolume:
-			go dwmbar.Poll(
+			go v1.Poll(
 				k,
 				updates,
 				volume.NewGetter(c.Volume.Settings),
@@ -45,7 +46,7 @@ func run(c config.Config) {
 			)
 
 		case dwmbar.KindFans:
-			go dwmbar.Poll(
+			go v1.Poll(
 				k,
 				updates,
 				fans.NewGetter(c.Fans.Settings),
@@ -53,7 +54,7 @@ func run(c config.Config) {
 			)
 
 		case dwmbar.KindBattery:
-			go dwmbar.Poll(
+			go v1.Poll(
 				k,
 				updates,
 				battery.NewGetter(c.Battery.Settings),
@@ -61,7 +62,7 @@ func run(c config.Config) {
 			)
 
 		case dwmbar.KindBrightness:
-			go dwmbar.Poll(
+			go v1.Poll(
 				k,
 				updates,
 				brightness.NewGetter(c.Brightness.Settings),
@@ -69,7 +70,7 @@ func run(c config.Config) {
 			)
 
 		case dwmbar.KindTemperatures:
-			go dwmbar.Poll(
+			go v1.Poll(
 				k,
 				updates,
 				temperatures.NewGetter(c.Temperatures.Settings),
@@ -78,13 +79,13 @@ func run(c config.Config) {
 
 		case dwmbar.KindWifi:
 			// Real-time wifi status
-			go dwmbar.Live(
+			go v1.Live(
 				k,
 				updates,
 				wifi.NewWatcher(c.Wifi.Settings),
 			)
 			// Backup interval poller to fallback to
-			go dwmbar.Poll(
+			go v1.Poll(
 				k,
 				updates,
 				wifi.NewGetter(c.Wifi.Settings),
@@ -95,9 +96,9 @@ func run(c config.Config) {
 
 	// Only print when new change arrives
 	// We test string for equality
-	b := dwmbar.Bar{
+	b := v1.Bar{
 		Title:  c.Title,
-		Values: dwmbar.NewStates(display),
+		Values: v1.Init(display),
 	}
 	lastOutput := ""
 	for update := range updates {

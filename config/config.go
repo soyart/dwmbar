@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"dwmbar"
-
 	"dwmbar/battery"
 	"dwmbar/brightness"
 	"dwmbar/clock"
@@ -128,7 +127,7 @@ func Path() (string, error) {
 
 func overrideEmpty(conf Config) Config {
 	if conf.Title == "" {
-		conf.Title = dwmbar.UsernameAtHost()
+		conf.Title = usernameAtHost()
 	}
 	if len(conf.Fields) == 0 {
 		all := dwmbar.Kinds()
@@ -142,7 +141,7 @@ func overrideEmpty(conf Config) Config {
 
 func configDefault() Config {
 	return Config{
-		Title:      dwmbar.UsernameAtHost(),
+		Title:      usernameAtHost(),
 		AutoReload: duration(time.Second * 20),
 		Fields: func() []string {
 			all := dwmbar.Kinds()
@@ -194,4 +193,19 @@ func configDefault() Config {
 			},
 		},
 	}
+}
+
+func usernameAtHost() string {
+	if len(os.Args) > 1 && os.Args[1] != "" {
+		return os.Args[1]
+	}
+	user := os.Getenv("USER")
+	if user == "" {
+		user = "unknown"
+	}
+	host, err := os.Hostname()
+	if err != nil {
+		host = "unknown"
+	}
+	return fmt.Sprintf("%s@%s", user, host)
 }

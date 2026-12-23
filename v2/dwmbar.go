@@ -1,4 +1,5 @@
-// Package dwmbar provides v2 implementation of the bar, with reload in mind
+// Package dwmbar provides v2 implementation of the bar, with live reload in mind
+// It's more opinionated compared to v1, and provides its own [Run] function.
 package dwmbar
 
 import (
@@ -10,41 +11,41 @@ import (
 	"sync"
 	"time"
 
-	v1 "dwmbar"
+	"dwmbar"
 )
+
+// Provider is an abstraction of each "value" provider
+// We require that Provider return cleanly on ctx cancelation,
+// otherwise [Run] will freeze until the canceled provider returns.
+type Provider func(ctx context.Context, emit Emit)
 
 // Emit is how a [Provider] sends values and errors to the bar.
 // Implementations must be safe to call from multiple goroutines.
 type Emit func(fmt.Stringer, error)
 
-// Provider is an abstraction of each field's "value" provider
-// We require that Provider return cleanly on ctx cancelation,
-// otherwise [Run] will freeze until the canceled provider returns.
-type Provider func(ctx context.Context, emit Emit)
-
-// Slot describes each field's [v1.Kind] and its [Provider]
-// If [v1.Bar] has [v1.Field], then [Layout] has Slot.
+// Slot describes each field's [dwmbar.Kind] and its [Provider]
 type Slot struct {
-	Kind     v1.Kind
+	Kind     dwmbar.Kind
 	Provider Provider
 }
 
 // Layout represent the whole bar in 1 lifecycle.
 // A configuration produces a Layout.
-// Different configurations lead to different Layout
+// Different configurations lead to different Layouts
 //
-// It is replacement of [v1.Bar]
+// It's conceptual equivalence of v1's Bar
 type Layout struct {
 	Title string
 	Slots []Slot
 }
 
-// Run is the run engine of the bar, a [Layout].
+// Run is the run engine of the v2 bar implementation: [Layout].
 // Run spawns [Provider] from each [Slot] in goroutines
 // and repeatedly updates and prints the bar as new values come.
 //
 // The first [Layout] received from layouts starts the bar. Each one after it is a reload:
 // the current layout's providers are canceled and stopped, then the new layout's start.
+//
 // Closing layouts stops reloads and keeps the current layout running;
 // if it is closed before any layout arrives, Run returns.
 // If ctx is done, Run cancels the providers and returns cleanly
@@ -71,7 +72,7 @@ func Run(ctx context.Context, w io.Writer, layouts <-chan Layout) {
 		var wg sync.WaitGroup
 		gen, genCancel := context.WithCancel(ctx)
 		for i, s := range l.Slots {
-			placeholder := v1.Field{Kind: s.Kind}.String() // "<kind>: ..."
+			placeholder := dwmbar.Field{Kind: s.Kind}.String() // "<kind>: ..."
 			slotTexts[i] = placeholder
 
 			// Launch new providers for this layout
@@ -81,7 +82,7 @@ func Run(ctx context.Context, w io.Writer, layouts <-chan Layout) {
 				var mu sync.Mutex
 				last := placeholder
 				s.Provider(gen, func(v fmt.Stringer, err error) {
-					text := v1.Field{Kind: s.Kind, Value: v, Err: err}.String()
+					text := dwmbar.Field{Kind: s.Kind, Value: v, Err: err}.String()
 					mu.Lock()
 					defer mu.Unlock()
 					if text == last {
@@ -168,7 +169,6 @@ func Poll(interval time.Duration, getter func() (fmt.Stringer, error)) Provider 
 // A "session" is an instance of some long-running connection, e.g. DBus listener,
 // that exits whenever ctx is canceled or when they had errors.
 func Watch(session func(ctx context.Context, emit Emit) error) Provider {
-	const delay = time.Second * 5
 	return func(ctx context.Context, emit Emit) {
 		for { // Each iteration is a new connection
 			err := session(ctx, emit)
@@ -186,7 +186,7 @@ func Watch(session func(ctx context.Context, emit Emit) error) Provider {
 			emit(nil, err)
 
 			select {
-			case <-time.After(delay):
+			case <-time.After(time.Second * 5):
 			case <-ctx.Done():
 				return
 			}

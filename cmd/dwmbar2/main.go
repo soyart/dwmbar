@@ -14,14 +14,15 @@ import (
 	"syscall"
 	"time"
 
-	v1 "dwmbar"
+	"dwmbar"
+	v2 "dwmbar/v2"
+
 	"dwmbar/battery"
 	"dwmbar/brightness"
 	"dwmbar/clock"
 	"dwmbar/config"
 	"dwmbar/fans"
 	"dwmbar/temperatures"
-	v2 "dwmbar/v2"
 	"dwmbar/volume"
 	"dwmbar/wifi"
 )
@@ -112,39 +113,39 @@ func watchConfig(ctx context.Context, layouts chan<- v2.Layout) {
 	}
 }
 
-func provider(k v1.Kind, c config.Config) v2.Provider {
+func provider(k dwmbar.Kind, c config.Config) v2.Provider {
 	switch k {
-	case v1.KindVolume:
+	case dwmbar.KindVolume:
 		return volume.New(
 			c.Volume.Interval.Duration(),
 			c.Volume.Settings,
 		)
-	case v1.KindWifi:
+	case dwmbar.KindWifi:
 		return wifi.New(
 			c.Wifi.Interval.Duration(),
 			c.Wifi.Settings,
 		)
-	case v1.KindClock:
+	case dwmbar.KindClock:
 		return clock.New(
 			c.Clock.Interval.Duration(),
 			c.Clock.Settings,
 		)
-	case v1.KindFans:
+	case dwmbar.KindFans:
 		return fans.New(
 			c.Fans.Interval.Duration(),
 			c.Fans.Settings,
 		)
-	case v1.KindBattery:
+	case dwmbar.KindBattery:
 		return battery.New(
 			c.Battery.Interval.Duration(),
 			c.Battery.Settings,
 		)
-	case v1.KindBrightness:
+	case dwmbar.KindBrightness:
 		return brightness.New(
 			c.Brightness.Interval.Duration(),
 			c.Brightness.Settings,
 		)
-	case v1.KindTemperatures:
+	case dwmbar.KindTemperatures:
 		return temperatures.New(
 			c.Temperatures.Interval.Duration(),
 			c.Temperatures.Settings,
