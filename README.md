@@ -13,7 +13,7 @@ However, it consumers more *idle* memory than the shell version.
 
 ### dwmbar
 
-Classic version of dwmbar, using [v1 building blocks](/v1/).
+Classic version of dwmbar, using [v1 engine building blocks](/engine/v1/).
 
 It's a simple, stupid version of the bar, aimed toward "poller" implementation.
 
@@ -21,7 +21,7 @@ No config reload support.
 
 ### dwmbar2
 
-Latest version of dwmbar, using [v2 building blocks](/v2/).
+Latest version of dwmbar, using [v2 engine building blocks](/engine/v2/).
 
 Has support for live reload, context propagation for graceful shutdown, and better support live updates ("watchers") compared to v1.
 

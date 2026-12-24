@@ -1,6 +1,6 @@
-// Package dwmbar provides v2 implementation of the bar, with live reload in mind
+// Package engine provides v2 implementation of the bar, with live reload in mind
 // It's more opinionated compared to v1, and provides its own [Run] function.
-package dwmbar
+package engine
 
 import (
 	"bytes"

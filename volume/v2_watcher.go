@@ -14,7 +14,7 @@ import (
 	"strconv"
 	"time"
 
-	v2 "dwmbar/v2"
+	v2 "dwmbar/engine/v2"
 	"dwmbar/volume/internal/pipewire"
 
 	"github.com/godbus/dbus/v5"

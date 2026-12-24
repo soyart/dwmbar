@@ -44,10 +44,10 @@ import (
 	"dwmbar/brightness"
 	"dwmbar/clock"
 	"dwmbar/config"
+	v1 "dwmbar/engine/v1"
+	v2 "dwmbar/engine/v2"
 	"dwmbar/fans"
 	"dwmbar/temperatures"
-	v1 "dwmbar/v1"
-	v2 "dwmbar/v2"
 	"dwmbar/volume"
 	"dwmbar/wifi"
 )

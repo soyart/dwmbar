@@ -1,7 +1,7 @@
-// Package dwmbar provides v1 bar implementation building blocks.
+// Package engine provides v1 bar implementation building blocks.
 // It's more simple compared to v2, which has live reload and other constructs.
 // v1 implementation just provides you with [Poll] and [Live], and users must provide their own run engine.
-package dwmbar
+package engine
 
 import (
 	"fmt"

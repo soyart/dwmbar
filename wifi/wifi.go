@@ -6,7 +6,7 @@ import (
 
 	"github.com/godbus/dbus/v5"
 
-	v1 "dwmbar/v1"
+	"dwmbar/engine/v1"
 )
 
 const (
@@ -32,7 +32,7 @@ func (w wifi) String() string {
 	return fmt.Sprintf("wifi(%s): %s", w.iface, w.ssid)
 }
 
-func NewGetter(args Args) v1.Getter {
+func NewGetter(args Args) engine.Getter {
 	switch args.Backend {
 	case BackendIwd:
 		return getWifiIwd
@@ -44,7 +44,7 @@ func NewGetter(args Args) v1.Getter {
 
 // NewWatcher returns a watcher that listens for WiFi state changes via D-Bus signals.
 // This is a pure signal listener with no polling - polling is handled separately by poll().
-func NewWatcher(args Args) v1.Watcher {
+func NewWatcher(args Args) engine.Watcher {
 	switch args.Backend {
 	case BackendIwd:
 		return watchWifiIwd
@@ -55,10 +55,10 @@ func NewWatcher(args Args) v1.Watcher {
 }
 
 // watchWifiAuto tries iwd first, falls back to NetworkManager
-func watchWifiAuto(ch chan<- v1.Result) {
+func watchWifiAuto(ch chan<- engine.Result) {
 	conn, err := dbus.ConnectSystemBus()
 	if err != nil {
-		ch <- v1.Result{Err: fmt.Errorf("system bus: %w", err)}
+		ch <- engine.Result{Err: fmt.Errorf("system bus: %w", err)}
 		return
 	}
 	// Try iwd first
@@ -71,19 +71,19 @@ func watchWifiAuto(ch chan<- v1.Result) {
 		watchWifiNetworkManagerWithConn(conn, ch)
 		return
 	}
-	ch <- v1.Result{Err: fmt.Errorf("no wifi backend available")}
+	ch <- engine.Result{Err: fmt.Errorf("no wifi backend available")}
 }
 
 // watchWifiIwd is a pure D-Bus signal watcher for iwd (no polling)
-func watchWifiIwd(ch chan<- v1.Result) {
+func watchWifiIwd(ch chan<- engine.Result) {
 	conn, err := dbus.ConnectSystemBus()
 	if err != nil {
-		ch <- v1.Result{Err: fmt.Errorf("system bus: %w", err)}
+		ch <- engine.Result{Err: fmt.Errorf("system bus: %w", err)}
 		return
 	}
 	if err := subscribeIwd(conn); err != nil {
 		conn.Close()
-		ch <- v1.Result{Err: err}
+		ch <- engine.Result{Err: err}
 		return
 	}
 	watchWifiIwdWithConn(conn, ch)
@@ -97,13 +97,13 @@ func subscribeIwd(conn *dbus.Conn) error {
 	)
 }
 
-func watchWifiIwdWithConn(conn *dbus.Conn, ch chan<- v1.Result) {
+func watchWifiIwdWithConn(conn *dbus.Conn, ch chan<- engine.Result) {
 	signals := make(chan *dbus.Signal, 10)
 	conn.Signal(signals)
 
 	// Send initial state
 	w, err := getWifiIwdWithConn(conn)
-	ch <- v1.Result{Value: w, Err: err}
+	ch <- engine.Result{Value: w, Err: err}
 
 	// Pure signal handling - no ticker
 	for sig := range signals {
@@ -114,21 +114,21 @@ func watchWifiIwdWithConn(conn *dbus.Conn, ch chan<- v1.Result) {
 		if ok && (ifaceName == "net.connman.iwd.Station" ||
 			ifaceName == "net.connman.iwd.Network") {
 			w, err := getWifiIwdWithConn(conn)
-			ch <- v1.Result{Value: w, Err: err}
+			ch <- engine.Result{Value: w, Err: err}
 		}
 	}
 }
 
 // watchWifiNetworkManager is a pure D-Bus signal watcher for NetworkManager (no polling)
-func watchWifiNetworkManager(ch chan<- v1.Result) {
+func watchWifiNetworkManager(ch chan<- engine.Result) {
 	conn, err := dbus.ConnectSystemBus()
 	if err != nil {
-		ch <- v1.Result{Err: fmt.Errorf("system bus: %w", err)}
+		ch <- engine.Result{Err: fmt.Errorf("system bus: %w", err)}
 		return
 	}
 	if err := subscribeNetworkManager(conn); err != nil {
 		conn.Close()
-		ch <- v1.Result{Err: err}
+		ch <- engine.Result{Err: err}
 		return
 	}
 	watchWifiNetworkManagerWithConn(conn, ch)
@@ -142,13 +142,13 @@ func subscribeNetworkManager(conn *dbus.Conn) error {
 	)
 }
 
-func watchWifiNetworkManagerWithConn(conn *dbus.Conn, ch chan<- v1.Result) {
+func watchWifiNetworkManagerWithConn(conn *dbus.Conn, ch chan<- engine.Result) {
 	signals := make(chan *dbus.Signal, 10)
 	conn.Signal(signals)
 
 	// Send initial state
 	w, err := getWifiNetworkManagerWithConn(conn)
-	ch <- v1.Result{Value: w, Err: err}
+	ch <- engine.Result{Value: w, Err: err}
 
 	// Pure signal handling - no ticker
 	for sig := range signals {
@@ -160,7 +160,7 @@ func watchWifiNetworkManagerWithConn(conn *dbus.Conn, ch chan<- v1.Result) {
 			strings.Contains(ifaceName, "AccessPoint") ||
 			strings.Contains(ifaceName, "Connection")) {
 			w, err := getWifiNetworkManagerWithConn(conn)
-			ch <- v1.Result{Value: w, Err: err}
+			ch <- engine.Result{Value: w, Err: err}
 		}
 	}
 }
