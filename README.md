@@ -9,6 +9,28 @@ and forks much less children when poll intervals match.
 
 However, it consumers more *idle* memory than the shell version.
 
+## Programs
+
+### dwmbar
+
+Classic version of dwmbar, using [v1 building blocks](/v1/).
+
+It's a simple, stupid version of the bar, aimed toward "poller" implementation.
+
+No config reload support.
+
+### dwmbar2
+
+Latest version of dwmbar, using [v2 building blocks](/v2/).
+
+Has support for live reload, context propagation for graceful shutdown, and better support live updates ("watchers") compared to v1.
+
+Due to better live update mechanisms, it supports more backends, such as different volume providers (e.g. `pulseaudio`, `pulseaudio-dbus`, `pulseaudio-socket`, `pipewire-socket`).
+
+### dwmbar-config-example
+
+Prints default JSON config to stdout.
+
 ## Benchmarks (Linux only)
 
 `bench_linux_test.go` runs with the los config (`modules/homev4/sway/dwmbar.nix`).

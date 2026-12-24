@@ -92,6 +92,19 @@ func (w WithInterval[T]) IntervalDuration() time.Duration {
 // Accepts: "1s", "500ms", "5m" (Go duration strings) or numbers (seconds).
 type duration time.Duration
 
+func (d duration) Duration() time.Duration {
+	return time.Duration(d)
+}
+
+// Marshal into strings like "1s", "1d"
+func (d duration) MarshalJSON() ([]byte, error) {
+	if d < 0 {
+		return nil, fmt.Errorf("negative duration %v", d.Duration())
+	}
+	return fmt.Appendf(nil, "\"%s\"", d.Duration().String()), nil
+}
+
+// Parse
 func (d *duration) UnmarshalJSON(b []byte) error {
 	var v any
 	if err := json.Unmarshal(b, &v); err != nil {
@@ -111,10 +124,6 @@ func (d *duration) UnmarshalJSON(b []byte) error {
 		return fmt.Errorf("invalid duration type: %T", v)
 	}
 	return nil
-}
-
-func (d duration) Duration() time.Duration {
-	return time.Duration(d)
 }
 
 func Path() (string, error) {
