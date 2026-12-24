@@ -72,7 +72,7 @@ func Run(ctx context.Context, w io.Writer, layouts <-chan Layout) {
 		var wg sync.WaitGroup
 		gen, genCancel := context.WithCancel(ctx)
 		for i, s := range l.Slots {
-			placeholder := dwmbar.Field{Kind: s.Kind}.String() // "<kind>: ..."
+			placeholder := dwmbar.FieldText(s.Kind, nil, nil)
 			slotTexts[i] = placeholder
 
 			// Launch new providers for this layout
@@ -82,7 +82,7 @@ func Run(ctx context.Context, w io.Writer, layouts <-chan Layout) {
 				var mu sync.Mutex
 				last := placeholder
 				s.Provider(gen, func(v fmt.Stringer, err error) {
-					text := dwmbar.Field{Kind: s.Kind, Value: v, Err: err}.String()
+					text := dwmbar.FieldText(s.Kind, v, err)
 					mu.Lock()
 					defer mu.Unlock()
 					if text == last {

@@ -84,6 +84,10 @@ func (f Field) String() string {
 	return f.Value.String()
 }
 
+func FieldText(k Kind, v fmt.Stringer, err error) string {
+	return Field{Kind: KindClock, Value: v, Err: err}.String()
+}
+
 func ReadFile(path string) string {
 	data, err := os.ReadFile(path)
 	if err != nil {
