@@ -1,6 +1,6 @@
 // Experimental next-generation status bar powered by v2 implementations
 //
-// Classic version still in /cmd/dwmbar
+// Classic version still default in /cmd/dwmbar
 
 package main
 

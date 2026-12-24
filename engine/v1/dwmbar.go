@@ -1,5 +1,5 @@
-// Package engine provides v1 bar implementation building blocks.
-// It's more simple compared to v2, which has live reload and other constructs.
+// Package engine provides bar building blocks without the bar implementation itself.
+// It's more simple compared to v2, which has live reload, its own Run function, and other constructs.
 // v1 implementation just provides you with [Poll] and [Live], and users must provide their own run engine.
 package engine
 
@@ -35,7 +35,7 @@ type Result struct {
 	Err   error
 }
 
-func (s States) Set(data dwmbar.Field) {
+func (s States) Update(data dwmbar.Field) {
 	for i := range s {
 		if data.Kind == s[i].Kind {
 			s[i] = data

@@ -101,7 +101,7 @@ func run(c config.Config) {
 	}
 	lastOutput := ""
 	for update := range updates {
-		b.Values.Set(update)
+		b.Values.Update(update)
 		output := b.String()
 		if output == lastOutput {
 			continue

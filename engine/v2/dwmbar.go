@@ -148,10 +148,10 @@ func Run(ctx context.Context, w io.Writer, layouts <-chan Layout) {
 
 // Poll turns getter into a Provider
 func Poll(interval time.Duration, getter func() (fmt.Stringer, error)) Provider {
-	if interval <= 0 {
-		interval = time.Second * 5
-	}
 	return func(ctx context.Context, emit Emit) {
+		if interval <= 0 {
+			interval = time.Second * 5
+		}
 		tick := time.Tick(interval)
 		for {
 			emit(getter())
