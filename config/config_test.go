@@ -2,6 +2,7 @@ package config
 
 import (
 	"encoding/json"
+	"fmt"
 	"testing"
 	"time"
 )
@@ -54,6 +55,79 @@ func TestDurationUnmarshalJSON(t *testing.T) {
 
 			if d.Duration() != tt.expected {
 				t.Errorf("got %v, expected %v", d.Duration(), tt.expected)
+			}
+		})
+	}
+}
+
+func TestDurationMarshalJSON(t *testing.T) {
+	tests := []struct {
+		dur                duration
+		expectedString     string
+		expectedMarshalErr bool
+	}{
+		{
+			dur:                -1,
+			expectedMarshalErr: true,
+		},
+		{
+			dur:            0,
+			expectedString: "0s",
+		},
+		{
+			dur:            10,
+			expectedString: "10s",
+		},
+		{
+			dur:            duration(time.Second * 10),
+			expectedString: "10s",
+		},
+		{
+			dur:            duration(time.Second * 60),
+			expectedString: "1m",
+		},
+		{
+			dur:            121,
+			expectedString: "2m1s",
+		},
+		{
+			dur:            86400,
+			expectedString: "1d",
+		},
+		{
+			dur:            duration(time.Minute * 60 * 24),
+			expectedString: "1d",
+		},
+		{
+			dur:            duration(time.Nanosecond * 5),
+			expectedString: "5ns",
+		},
+		{
+			dur:            duration(time.Millisecond * 200),
+			expectedString: "200ms",
+		},
+	}
+	for i := range tests {
+		tc := &tests[i]
+		t.Run(fmt.Sprintf("case %d", i), func(t *testing.T) {
+			j, err := json.Marshal(tc.dur)
+			if tc.expectedMarshalErr {
+				if err != nil {
+					return
+				}
+				t.Errorf("expecting marshal error for case %d, got nil", i)
+				return
+			}
+			if err != nil {
+				t.Errorf("unexpected marshal error for case %d, got '%v' from '%s'", i, err, j)
+			}
+			var d duration
+			err = json.Unmarshal(j, &d)
+			if err != nil {
+				t.Errorf("unexpected unmarshal error for case %d, got '%v' from '%s'", i, err, j)
+			}
+			if actual, expected := d.Duration(), tc.dur.Duration(); actual != expected {
+				t.Errorf("unexpected unmarshal value for case %d, got '%v', expecting '%s'", i, actual, expected)
 			}
 		})
 	}

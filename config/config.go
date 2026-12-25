@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"dwmbar"
-
 	"dwmbar/battery"
 	"dwmbar/brightness"
 	"dwmbar/clock"
@@ -85,10 +84,27 @@ type WithInterval[T any] struct {
 	Settings T        `json:"settings"`
 }
 
+func (w WithInterval[T]) IntervalDuration() time.Duration {
+	return w.Interval.Duration()
+}
+
 // duration wraps time.duration with flexible JSON unmarshaling.
 // Accepts: "1s", "500ms", "5m" (Go duration strings) or numbers (seconds).
 type duration time.Duration
 
+func (d duration) Duration() time.Duration {
+	return time.Duration(d)
+}
+
+// Marshal into strings like "1s", "1d"
+func (d duration) MarshalJSON() ([]byte, error) {
+	if d < 0 {
+		return nil, fmt.Errorf("negative duration %v", d.Duration())
+	}
+	return fmt.Appendf(nil, "\"%s\"", d.Duration().String()), nil
+}
+
+// Parse
 func (d *duration) UnmarshalJSON(b []byte) error {
 	var v any
 	if err := json.Unmarshal(b, &v); err != nil {
@@ -110,10 +126,6 @@ func (d *duration) UnmarshalJSON(b []byte) error {
 	return nil
 }
 
-func (d duration) Duration() time.Duration {
-	return time.Duration(d)
-}
-
 func Path() (string, error) {
 	env, ok := os.LookupEnv(ConfigLocationEnv)
 	if ok && env != "" {
@@ -128,7 +140,7 @@ func Path() (string, error) {
 
 func overrideEmpty(conf Config) Config {
 	if conf.Title == "" {
-		conf.Title = dwmbar.UsernameAtHost()
+		conf.Title = usernameAtHost()
 	}
 	if len(conf.Fields) == 0 {
 		all := dwmbar.Kinds()
@@ -142,7 +154,7 @@ func overrideEmpty(conf Config) Config {
 
 func configDefault() Config {
 	return Config{
-		Title:      dwmbar.UsernameAtHost(),
+		Title:      usernameAtHost(),
 		AutoReload: duration(time.Second * 20),
 		Fields: func() []string {
 			all := dwmbar.Kinds()
@@ -194,4 +206,19 @@ func configDefault() Config {
 			},
 		},
 	}
+}
+
+func usernameAtHost() string {
+	if len(os.Args) > 1 && os.Args[1] != "" {
+		return os.Args[1]
+	}
+	user := os.Getenv("USER")
+	if user == "" {
+		user = "unknown"
+	}
+	host, err := os.Hostname()
+	if err != nil {
+		host = "unknown"
+	}
+	return fmt.Sprintf("%s@%s", user, host)
 }

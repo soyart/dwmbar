@@ -7,7 +7,7 @@ import (
 	"slices"
 	"time"
 
-	v2 "dwmbar/v2"
+	"dwmbar/engine/v2"
 
 	"github.com/godbus/dbus/v5"
 )
@@ -30,31 +30,31 @@ func propsNetworkManager() map[string][]string {
 	}
 }
 
-// New returns a new [v2.Watch] [v2.Provider] for wifi.
+// New returns a new [engine.Watch] [engine.Provider] for wifi.
 //
 // The first argument is used by sessions to guarantee up-to-date wifi status up to that value in seconds
 // This combines poller and watcher into one, replacing the 2 wifi threads on v1 main
-func New(refresh time.Duration, args Args) v2.Provider {
+func New(refresh time.Duration, args Args) engine.Provider {
 	if refresh <= 0 {
 		refresh = refreshDefault
 	}
 	switch args.Backend {
 	case BackendIwd:
-		return v2.Watch(sessionIwd(refresh))
+		return engine.Watch(sessionIwd(refresh))
 
 	case BackendNetworkManager:
-		return v2.Watch(sessionNetworkManager(refresh))
+		return engine.Watch(sessionNetworkManager(refresh))
 
 	case BackendAuto, "":
-		return v2.Watch(sessionAuto(refresh))
+		return engine.Watch(sessionAuto(refresh))
 	}
-	return v2.ProviderError(
+	return engine.ProviderError(
 		fmt.Errorf("unknown wifi backend: '%s'", args.Backend),
 	)
 }
 
-func sessionIwd(interval time.Duration) func(context.Context, v2.Emit) error {
-	return func(ctx context.Context, emit v2.Emit) error {
+func sessionIwd(interval time.Duration) func(context.Context, engine.Emit) error {
+	return func(ctx context.Context, emit engine.Emit) error {
 		bus, err := dbus.ConnectSystemBus()
 		if err != nil {
 			return fmt.Errorf("iwd session dbus connection error: %w", err)
@@ -90,8 +90,8 @@ func sessionIwd(interval time.Duration) func(context.Context, v2.Emit) error {
 	}
 }
 
-func sessionNetworkManager(interval time.Duration) func(context.Context, v2.Emit) error {
-	return func(ctx context.Context, emit v2.Emit) error {
+func sessionNetworkManager(interval time.Duration) func(context.Context, engine.Emit) error {
+	return func(ctx context.Context, emit engine.Emit) error {
 		bus, err := dbus.ConnectSystemBus()
 		if err != nil {
 			return fmt.Errorf("NetworkManager session dbus connection error: %w", err)
@@ -127,8 +127,8 @@ func sessionNetworkManager(interval time.Duration) func(context.Context, v2.Emit
 	}
 }
 
-func sessionAuto(interval time.Duration) func(context.Context, v2.Emit) error {
-	return func(ctx context.Context, emit v2.Emit) error {
+func sessionAuto(interval time.Duration) func(context.Context, engine.Emit) error {
+	return func(ctx context.Context, emit engine.Emit) error {
 		backend, err := runningBackend()
 		if err != nil {
 			return err

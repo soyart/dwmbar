@@ -1,6 +1,6 @@
 // Experimental next-generation status bar powered by v2 implementations
 //
-// Classic version still in /cmd/dwmbar
+// Classic version still default in /cmd/dwmbar
 
 package main
 
@@ -14,14 +14,14 @@ import (
 	"syscall"
 	"time"
 
-	v1 "dwmbar"
+	"dwmbar"
 	"dwmbar/battery"
 	"dwmbar/brightness"
 	"dwmbar/clock"
 	"dwmbar/config"
+	"dwmbar/engine/v2"
 	"dwmbar/fans"
 	"dwmbar/temperatures"
-	v2 "dwmbar/v2"
 	"dwmbar/volume"
 	"dwmbar/wifi"
 )
@@ -38,24 +38,24 @@ func main() {
 
 func run(ctx context.Context) {
 	var wg sync.WaitGroup
-	layouts := make(chan v2.Layout, 1) // 1: never blocks
+	layouts := make(chan engine.Layout, 1) // 1: never blocks
 	wg.Go(func() {
 		watchConfig(ctx, layouts)
 	})
-	v2.Run(ctx, os.Stdout, layouts)
+	engine.Run(ctx, os.Stdout, layouts)
 	wg.Wait()
 }
 
-func layout(c config.Config) v2.Layout {
+func layout(c config.Config) engine.Layout {
 	displays := c.DisplayOrder()
-	slots := make([]v2.Slot, len(displays))
+	slots := make([]engine.Slot, len(displays))
 	for i, k := range displays {
-		slots[i] = v2.Slot{
+		slots[i] = engine.Slot{
 			Kind:     k,
 			Provider: provider(k, c),
 		}
 	}
-	return v2.Layout{
+	return engine.Layout{
 		Title: c.Title,
 		Slots: slots,
 	}
@@ -63,8 +63,8 @@ func layout(c config.Config) v2.Layout {
 
 // watchConfig sends the first layout from the config file as it is now,
 // then a new layout whenever the file's bytes change, until ctx is done.
-// It closes layouts when it returns, which stops reloads in [v2.Run].
-func watchConfig(ctx context.Context, layouts chan<- v2.Layout) {
+// It closes layouts when it returns, which stops reloads in [engine.Run].
+func watchConfig(ctx context.Context, layouts chan<- engine.Layout) {
 	defer close(layouts)
 
 	configPath, err := config.Path()
@@ -112,41 +112,41 @@ func watchConfig(ctx context.Context, layouts chan<- v2.Layout) {
 	}
 }
 
-func provider(k v1.Kind, c config.Config) v2.Provider {
+func provider(k dwmbar.Kind, c config.Config) engine.Provider {
 	switch k {
-	case v1.KindVolume:
+	case dwmbar.KindVolume:
 		return volume.New(
-			c.Volume.Interval.Duration(),
+			c.Volume.IntervalDuration(),
 			c.Volume.Settings,
 		)
-	case v1.KindWifi:
+	case dwmbar.KindWifi:
 		return wifi.New(
-			c.Wifi.Interval.Duration(),
+			c.Wifi.IntervalDuration(),
 			c.Wifi.Settings,
 		)
-	case v1.KindClock:
+	case dwmbar.KindClock:
 		return clock.New(
-			c.Clock.Interval.Duration(),
+			c.Clock.IntervalDuration(),
 			c.Clock.Settings,
 		)
-	case v1.KindFans:
+	case dwmbar.KindFans:
 		return fans.New(
-			c.Fans.Interval.Duration(),
+			c.Fans.IntervalDuration(),
 			c.Fans.Settings,
 		)
-	case v1.KindBattery:
+	case dwmbar.KindBattery:
 		return battery.New(
-			c.Battery.Interval.Duration(),
+			c.Battery.IntervalDuration(),
 			c.Battery.Settings,
 		)
-	case v1.KindBrightness:
+	case dwmbar.KindBrightness:
 		return brightness.New(
-			c.Brightness.Interval.Duration(),
+			c.Brightness.IntervalDuration(),
 			c.Brightness.Settings,
 		)
-	case v1.KindTemperatures:
+	case dwmbar.KindTemperatures:
 		return temperatures.New(
-			c.Temperatures.Interval.Duration(),
+			c.Temperatures.IntervalDuration(),
 			c.Temperatures.Settings,
 		)
 	}

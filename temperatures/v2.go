@@ -3,9 +3,9 @@ package temperatures
 import (
 	"time"
 
-	v2 "dwmbar/v2"
+	"dwmbar/engine/v2"
 )
 
-func New(interval time.Duration, args Args) v2.Provider {
-	return v2.Poll(interval, NewGetter(args))
+func New(interval time.Duration, args Args) engine.Provider {
+	return engine.Poll(interval, NewGetter(args))
 }
