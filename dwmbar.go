@@ -85,7 +85,7 @@ func (f Field) String() string {
 }
 
 func FieldText(k Kind, v fmt.Stringer, err error) string {
-	return Field{Kind: KindClock, Value: v, Err: err}.String()
+	return Field{Kind: k, Value: v, Err: err}.String()
 }
 
 func ReadFile(path string) string {
