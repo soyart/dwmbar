@@ -33,7 +33,7 @@ type volume struct {
 }
 
 type Args struct {
-	Backend string
+	Backend string `json:"backend"`
 }
 
 func (v volume) String() string {
