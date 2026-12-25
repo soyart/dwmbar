@@ -7,4 +7,4 @@ require (
 	github.com/jfreymuth/pulse v0.1.3
 )
 
-require golang.org/x/sys v0.50.0 // indirect
+require golang.org/x/sys v0.51.0 // indirect
