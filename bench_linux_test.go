@@ -207,7 +207,7 @@ func benchValues() map[dwmbar.Kind]fmt.Stringer {
 func benchBar(display []dwmbar.Kind) v1.Bar {
 	bar := v1.Bar{Title: "bench@host", Values: v1.Init(display)}
 	for k, v := range benchValues() {
-		bar.Values.Set(dwmbar.Field{Kind: k, Value: v})
+		bar.Values.Update(dwmbar.Field{Kind: k, Value: v})
 	}
 	return bar
 }
@@ -221,7 +221,7 @@ func BenchmarkRender(b *testing.B) {
 	b.ReportAllocs()
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
-		bar.Values.Set(dwmbar.Field{
+		bar.Values.Update(dwmbar.Field{
 			Kind:  dwmbar.KindClock,
 			Value: stamp(benchTime.Add(time.Duration(i) * time.Minute)),
 		})
@@ -270,7 +270,7 @@ func benchRunV1(b *testing.B, display []dwmbar.Kind, values [2]fmt.Stringer) {
 	}()
 	lastOutput := ""
 	for update := range updates { // run
-		bar.Values.Set(update)
+		bar.Values.Update(update)
 		output := bar.String()
 		if output == lastOutput {
 			continue
