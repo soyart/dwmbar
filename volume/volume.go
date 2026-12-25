@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	"dwmbar"
+	"dwmbar/engine/v1"
 
 	"github.com/godbus/dbus/v5"
 )
@@ -14,6 +14,17 @@ import (
 const (
 	BackendPulseAudio = "pulseaudio"
 	BackendPipewire   = "pipewire"
+
+	// Event-driven backends, see v2_watcher.go
+
+	// PulseAudio's own D-Bus API (module-dbus-protocol). PulseAudio only:
+	// pipewire-pulse has no D-Bus API.
+	BackendPulseAudioDBus = "pulseaudio-dbus"
+	// PulseAudio native protocol over its UNIX socket. Works with PulseAudio
+	// and with PipeWire's pulse server (pipewire-pulse).
+	BackendPulseAudioSocket = "pulseaudio-socket"
+	// PipeWire native protocol over its UNIX socket.
+	BackendPipewireSocket = "pipewire-socket"
 )
 
 type volume struct {
@@ -22,7 +33,7 @@ type volume struct {
 }
 
 type Args struct {
-	Backend string
+	Backend string `json:"backend"`
 }
 
 func (v volume) String() string {
@@ -32,7 +43,7 @@ func (v volume) String() string {
 	return fmt.Sprintf("vol: %.0f%%", v.percent)
 }
 
-func NewGetter(args Args) dwmbar.Getter {
+func NewGetter(args Args) engine.Getter {
 	switch args.Backend {
 	case BackendPulseAudio:
 		return getVolumePulseDBusV2

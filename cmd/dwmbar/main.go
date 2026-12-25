@@ -4,11 +4,11 @@ import (
 	"os"
 
 	"dwmbar"
-
 	"dwmbar/battery"
 	"dwmbar/brightness"
 	"dwmbar/clock"
 	"dwmbar/config"
+	"dwmbar/engine/v1"
 	"dwmbar/fans"
 	"dwmbar/temperatures"
 	"dwmbar/volume"
@@ -16,11 +16,7 @@ import (
 )
 
 func main() {
-	home, err := os.UserHomeDir()
-	if err != nil {
-		panic(err.Error())
-	}
-	conf, err := config.NewDefaultConfig(home)
+	conf, err := config.New()
 	if err != nil {
 		panic(err.Error())
 	}
@@ -33,79 +29,79 @@ func run(c config.Config) {
 	for _, k := range display {
 		switch k {
 		case dwmbar.KindClock:
-			go dwmbar.Poll(
+			go engine.Poll(
 				k,
 				updates,
 				clock.NewGetter(c.Clock.Settings),
-				c.Clock.Interval.Duration(),
+				c.Clock.IntervalDuration(),
 			)
 
 		case dwmbar.KindVolume:
-			go dwmbar.Poll(
+			go engine.Poll(
 				k,
 				updates,
 				volume.NewGetter(c.Volume.Settings),
-				c.Volume.Interval.Duration(),
+				c.Volume.IntervalDuration(),
 			)
 
 		case dwmbar.KindFans:
-			go dwmbar.Poll(
+			go engine.Poll(
 				k,
 				updates,
 				fans.NewGetter(c.Fans.Settings),
-				c.Fans.Interval.Duration(),
+				c.Fans.IntervalDuration(),
 			)
 
 		case dwmbar.KindBattery:
-			go dwmbar.Poll(
+			go engine.Poll(
 				k,
 				updates,
 				battery.NewGetter(c.Battery.Settings),
-				c.Battery.Interval.Duration(),
+				c.Battery.IntervalDuration(),
 			)
 
 		case dwmbar.KindBrightness:
-			go dwmbar.Poll(
+			go engine.Poll(
 				k,
 				updates,
 				brightness.NewGetter(c.Brightness.Settings),
-				c.Brightness.Interval.Duration(),
+				c.Brightness.IntervalDuration(),
 			)
 
 		case dwmbar.KindTemperatures:
-			go dwmbar.Poll(
+			go engine.Poll(
 				k,
 				updates,
 				temperatures.NewGetter(c.Temperatures.Settings),
-				c.Temperatures.Interval.Duration(),
+				c.Temperatures.IntervalDuration(),
 			)
 
 		case dwmbar.KindWifi:
 			// Real-time wifi status
-			go dwmbar.Live(
+			go engine.Live(
 				k,
 				updates,
 				wifi.NewWatcher(c.Wifi.Settings),
 			)
 			// Backup interval poller to fallback to
-			go dwmbar.Poll(
+			go engine.Poll(
 				k,
 				updates,
 				wifi.NewGetter(c.Wifi.Settings),
-				c.Wifi.Interval.Duration(),
+				c.Wifi.IntervalDuration(),
 			)
 		}
 	}
 
 	// Only print when new change arrives
 	// We test string for equality
-	b := dwmbar.Bar{
+	b := engine.Bar{
 		Title:  c.Title,
-		Values: dwmbar.NewStates(display),
+		Values: engine.Init(display),
 	}
 	lastOutput := ""
 	for update := range updates {
-		b.Values.Set(update)
+		b.Values.Update(update)
 		output := b.String()
 		if output == lastOutput {
 			continue

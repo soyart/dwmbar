@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"dwmbar"
-
 	"dwmbar/battery"
 	"dwmbar/brightness"
 	"dwmbar/clock"
@@ -19,10 +18,14 @@ import (
 	"dwmbar/wifi"
 )
 
-const ConfigLocation = ".config/dwmbar/config.json"
+const (
+	ConfigLocationEnv     = "DWMBAR_CONFIG"
+	ConfigLocationDefault = ".config/dwmbar/config.json"
+)
 
 type Config struct {
 	Title        string                          `json:"title"`
+	AutoReload   duration                        `json:"auto_reload"`
 	Fields       []string                        `json:"fields"`
 	Clock        WithInterval[clock.Args]        `json:"clock"`
 	Volume       WithInterval[volume.Args]       `json:"volume"`
@@ -33,46 +36,15 @@ type Config struct {
 	Wifi         WithInterval[wifi.Args]         `json:"wifi"`
 }
 
-type WithInterval[T any] struct {
-	Interval duration `json:"interval"`
-	Settings T        `json:"settings"`
-}
-
 func (c Config) DisplayOrder() []dwmbar.Kind {
 	return dwmbar.KindsFromStrings(c.Fields)
 }
 
-// duration wraps time.duration with flexible JSON unmarshaling.
-// Accepts: "1s", "500ms", "5m" (Go duration strings) or numbers (seconds).
-type duration time.Duration
-
-func (d *duration) UnmarshalJSON(b []byte) error {
-	var v any
-	if err := json.Unmarshal(b, &v); err != nil {
-		return err
+func New() (Config, error) {
+	configPath, err := Path()
+	if err != nil {
+		return Config{}, err
 	}
-	switch value := v.(type) {
-	case string:
-		dur, err := time.ParseDuration(value)
-		if err != nil {
-			return err
-		}
-		*d = duration(dur)
-	case float64:
-		// Interpret as seconds
-		*d = duration(time.Duration(value * float64(time.Second)))
-	default:
-		return fmt.Errorf("invalid duration type: %T", v)
-	}
-	return nil
-}
-
-func (d duration) Duration() time.Duration {
-	return time.Duration(d)
-}
-
-func NewDefaultConfig(home string) (Config, error) {
-	configPath := filepath.Join(home, ConfigLocation)
 	j, err := os.ReadFile(configPath)
 	if err != nil {
 		// Use default if no config is found
@@ -98,9 +70,77 @@ func NewDefaultConfig(home string) (Config, error) {
 	return overrideEmpty(conf), nil
 }
 
+func NewFromJSON(j []byte) Config {
+	var conf Config
+	err := json.Unmarshal(j, &conf)
+	if err != nil {
+		return configDefault()
+	}
+	return overrideEmpty(conf)
+}
+
+type WithInterval[T any] struct {
+	Interval duration `json:"interval"`
+	Settings T        `json:"settings"`
+}
+
+func (w WithInterval[T]) IntervalDuration() time.Duration {
+	return w.Interval.Duration()
+}
+
+// duration wraps time.duration with flexible JSON unmarshaling.
+// Accepts: "1s", "500ms", "5m" (Go duration strings) or numbers (seconds).
+type duration time.Duration
+
+func (d duration) Duration() time.Duration {
+	return time.Duration(d)
+}
+
+// Marshal into strings like "1s", "1d"
+func (d duration) MarshalJSON() ([]byte, error) {
+	if d < 0 {
+		return nil, fmt.Errorf("negative duration %v", d.Duration())
+	}
+	return fmt.Appendf(nil, "\"%s\"", d.Duration().String()), nil
+}
+
+// Parse
+func (d *duration) UnmarshalJSON(b []byte) error {
+	var v any
+	if err := json.Unmarshal(b, &v); err != nil {
+		return err
+	}
+	switch value := v.(type) {
+	case string:
+		dur, err := time.ParseDuration(value)
+		if err != nil {
+			return err
+		}
+		*d = duration(dur)
+	case float64:
+		// Interpret as seconds
+		*d = duration(time.Duration(value * float64(time.Second)))
+	default:
+		return fmt.Errorf("invalid duration type: %T", v)
+	}
+	return nil
+}
+
+func Path() (string, error) {
+	env, ok := os.LookupEnv(ConfigLocationEnv)
+	if ok && env != "" {
+		return env, nil
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(home, ConfigLocationDefault), nil
+}
+
 func overrideEmpty(conf Config) Config {
 	if conf.Title == "" {
-		conf.Title = dwmbar.UsernameAtHost()
+		conf.Title = usernameAtHost()
 	}
 	if len(conf.Fields) == 0 {
 		all := dwmbar.Kinds()
@@ -114,7 +154,8 @@ func overrideEmpty(conf Config) Config {
 
 func configDefault() Config {
 	return Config{
-		Title: dwmbar.UsernameAtHost(),
+		Title:      usernameAtHost(),
+		AutoReload: duration(time.Second * 20),
 		Fields: func() []string {
 			all := dwmbar.Kinds()
 			return dwmbar.KindStrings(all[:])
@@ -127,9 +168,9 @@ func configDefault() Config {
 			},
 		},
 		Volume: WithInterval[volume.Args]{
-			Interval: duration(200 * time.Millisecond),
+			Interval: duration(1 * time.Second),
 			Settings: volume.Args{
-				Backend: volume.BackendPipewire,
+				Backend: volume.BackendPipewireSocket,
 			},
 		},
 		Fans: WithInterval[fans.Args]{
@@ -161,8 +202,23 @@ func configDefault() Config {
 		Wifi: WithInterval[wifi.Args]{
 			Interval: duration(30 * time.Second), // Heartbeat interval for signal fallback
 			Settings: wifi.Args{
-				Backend: wifi.BackendWifiAuto,
+				Backend: wifi.BackendAuto,
 			},
 		},
 	}
+}
+
+func usernameAtHost() string {
+	if len(os.Args) > 1 && os.Args[1] != "" {
+		return os.Args[1]
+	}
+	user := os.Getenv("USER")
+	if user == "" {
+		user = "unknown"
+	}
+	host, err := os.Hostname()
+	if err != nil {
+		host = "unknown"
+	}
+	return fmt.Sprintf("%s@%s", user, host)
 }

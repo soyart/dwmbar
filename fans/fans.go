@@ -6,6 +6,7 @@ import (
 	"strconv"
 
 	"dwmbar"
+	"dwmbar/engine/v1"
 )
 
 type fans struct {
@@ -29,7 +30,7 @@ func (f fans) String() string {
 	return result.String()
 }
 
-func NewGetter(args Args) dwmbar.Getter {
+func NewGetter(args Args) engine.Getter {
 	const pattern = "/sys/class/hwmon/hwmon*/fan*_input"
 	if args.Cache {
 		cachedPaths := dwmbar.FindAllMatches(pattern)

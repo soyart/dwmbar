@@ -2,10 +2,12 @@ package temperatures
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"strconv"
 
 	"dwmbar"
+	"dwmbar/engine/v1"
 )
 
 type temperature struct {
@@ -20,7 +22,7 @@ type Args struct {
 
 func (f temperature) String() string {
 	if len(f.temps) == 0 {
-		return "null"
+		panic("unexpected empty temperature paths")
 	}
 	if f.merge {
 		avg := float64(0)
@@ -40,7 +42,7 @@ func (f temperature) String() string {
 	return s.String()
 }
 
-func NewGetter(args Args) dwmbar.Getter {
+func NewGetter(args Args) engine.Getter {
 	const pattern = "/sys/class/hwmon/hwmon*/temp*_input"
 	if args.Cache {
 		paths := dwmbar.FindAllMatches(pattern)
@@ -55,6 +57,9 @@ func NewGetter(args Args) dwmbar.Getter {
 }
 
 func getTemperatures(paths []string, merge bool) (temperature, error) {
+	if len(paths) == 0 {
+		return temperature{}, errors.New("null")
+	}
 	temps := make([]int, 0, len(paths))
 	for _, tempFile := range paths {
 		state := dwmbar.ReadFile(tempFile)
