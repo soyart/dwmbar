@@ -43,27 +43,27 @@ type Layout struct {
 // Run spawns [Provider] from each [Slot] in goroutines
 // and repeatedly updates and prints the bar as new values come.
 //
-// The first [Layout] received from layouts starts the bar. Each one after it is a reload:
+// The first [Layout] received from reload starts the bar. Each one after it is a reload:
 // the current layout's providers are canceled and stopped, then the new layout's start.
 //
-// Closing layouts stops reloads and keeps the current layout running;
+// Closing reload stops reloads and keeps the current layout running;
 // if it is closed before any layout arrives, Run returns.
 // If ctx is done, Run cancels the providers and returns cleanly
-func Run(ctx context.Context, w io.Writer, layouts <-chan Layout) {
-	var l Layout
+func Run(ctx context.Context, w io.Writer, reload <-chan Layout) {
+	var layout Layout
 	select {
 	case <-ctx.Done():
 		return
 
-	case first, ok := <-layouts:
+	case first, ok := <-reload:
 		if !ok {
 			return // closed before any layout: nothing to show
 		}
-		l = first
+		layout = first
 	}
 
 	for { // Each iteration = new bar (ie reload config => new layouts)
-		slotTexts := make([]string, len(l.Slots)) // what each field shows now
+		slotTexts := make([]string, len(layout.Slots)) // what each field shows now
 		updates := make(chan struct {
 			idx  int
 			text string
@@ -71,7 +71,7 @@ func Run(ctx context.Context, w io.Writer, layouts <-chan Layout) {
 
 		var wg sync.WaitGroup
 		gen, genCancel := context.WithCancel(ctx)
-		for i, s := range l.Slots {
+		for i, s := range layout.Slots {
 			placeholder := dwmbar.FieldText(s.Kind, nil, nil)
 			slotTexts[i] = placeholder
 
@@ -111,8 +111,8 @@ func Run(ctx context.Context, w io.Writer, layouts <-chan Layout) {
 		// If the field update stringifies to the same string, we ignore this update.
 		// If this loop breaks (`break show`) >> shutdown due to ctx canceled or reload
 		for {
-			line := bytes.NewBufferString(l.Title)
-			for i := range l.Slots {
+			line := bytes.NewBufferString(layout.Title)
+			for i := range layout.Slots {
 				line.WriteString(" | ")
 				line.WriteString(slotTexts[i])
 			}
@@ -126,12 +126,12 @@ func Run(ctx context.Context, w io.Writer, layouts <-chan Layout) {
 			case <-ctx.Done():
 				break show
 
-			case next, ok := <-layouts:
+			case next, ok := <-reload:
 				if !ok { // layouts chan closed, keep current layouts
-					layouts = nil // Stop receiving config reloads
-					continue      // Run this config until ctx is done
+					reload = nil // Stop receiving config reloads
+					continue     // Run this config until ctx is done
 				}
-				l = next
+				layout = next
 				break show
 			}
 		}
