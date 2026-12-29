@@ -88,6 +88,53 @@ func FieldText(k Kind, v fmt.Stringer, err error) string {
 	return Field{Kind: k, Value: v, Err: err}.String()
 }
 
+type Merge struct {
+	Delim  string
+	Fields []Field
+}
+
+func (m Merge) String() string {
+	s := new(strings.Builder)
+	for i, f := range m.Fields {
+		if i != 0 {
+			s.WriteString(m.Delim)
+		}
+		s.WriteString(f.String())
+	}
+	return s.String()
+}
+
+func MergeFields(delim string, fields ...Field) Merge {
+	return Merge{
+		Delim:  delim,
+		Fields: fields,
+	}
+}
+
+// Getter is any simple function that returns a stringer.
+// The function is called at interval by [Poll].
+type Getter func() (fmt.Stringer, error)
+
+type GetterKind struct {
+	Kind
+	Getter
+}
+
+func MergeGetters(delim string, getters ...GetterKind) Getter {
+	fields := make([]Field, len(getters))
+	return func() (fmt.Stringer, error) {
+		for i := range getters {
+			v, err := getters[i].Getter()
+			fields[i] = Field{
+				Kind:  getters[i].Kind,
+				Value: v,
+				Err:   err,
+			}
+		}
+		return Merge{Delim: delim, Fields: fields}, nil
+	}
+}
+
 func ReadFile(path string) string {
 	data, err := os.ReadFile(path)
 	if err != nil {

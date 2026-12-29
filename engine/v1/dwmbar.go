@@ -19,10 +19,6 @@ type Bar struct {
 
 type States []dwmbar.Field // actual values display
 
-// Getter is any simple function that returns a stringer.
-// The function is called at interval by [Poll].
-type Getter func() (fmt.Stringer, error)
-
 // Watcher is a function that sends live updates to a channel.
 // The Watcher owns its lifecycle and sends [Result] updates.
 //
@@ -68,7 +64,7 @@ func (b Bar) String() string {
 func Poll(
 	k dwmbar.Kind,
 	c chan<- dwmbar.Field,
-	g Getter,
+	g dwmbar.Getter,
 	interval time.Duration,
 ) {
 	if interval == 0 {

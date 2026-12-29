@@ -7,7 +7,6 @@ import (
 	"strconv"
 
 	"dwmbar"
-	"dwmbar/engine/v1"
 )
 
 type temperature struct {
@@ -42,7 +41,7 @@ func (f temperature) String() string {
 	return s.String()
 }
 
-func NewGetter(args Args) engine.Getter {
+func NewGetter(args Args) dwmbar.Getter {
 	const pattern = "/sys/class/hwmon/hwmon*/temp*_input"
 	if args.Cache {
 		paths := dwmbar.FindAllMatches(pattern)

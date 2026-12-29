@@ -6,6 +6,7 @@ import (
 
 	"github.com/godbus/dbus/v5"
 
+	"dwmbar"
 	"dwmbar/engine/v1"
 )
 
@@ -32,7 +33,7 @@ func (w wifi) String() string {
 	return fmt.Sprintf("wifi(%s): %s", w.iface, w.ssid)
 }
 
-func NewGetter(args Args) engine.Getter {
+func NewGetter(args Args) dwmbar.Getter {
 	switch args.Backend {
 	case BackendIwd:
 		return getWifiIwd

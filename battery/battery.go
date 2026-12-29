@@ -8,7 +8,6 @@ import (
 	"strings"
 
 	"dwmbar"
-	"dwmbar/engine/v1"
 )
 
 type battery struct {
@@ -27,7 +26,7 @@ func (b battery) String() string {
 	return fmt.Sprintf("battery(%s): %d%%", b.status, b.percentage)
 }
 
-func NewGetter(args Args) engine.Getter {
+func NewGetter(args Args) dwmbar.Getter {
 	const pattern = "/sys/class/power_supply/BAT*"
 	if args.Cache {
 		cachedPath := dwmbar.FindFirstMatch(pattern)
