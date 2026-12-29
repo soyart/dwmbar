@@ -1,3 +1,5 @@
+// Package thermals provides merged provider for fans and temperatures,
+// so that they're polled and emitted together
 package thermals
 
 import (
@@ -9,19 +11,21 @@ import (
 	"dwmbar/temperatures"
 )
 
+type Ordering int
+
 const (
-	tempsFirst = iota
-	tempsLast
+	OrderingTempsFirst Ordering = iota
+	OrderingTempsLast
 )
 
 type Args struct {
-	Order        int
+	Ordering     Ordering          `json:"ordering"`
 	Temperatures temperatures.Args `json:"temperatures"`
 	Fans         fans.Args         `json:"fans"`
 }
 
 func New(interval time.Duration, a Args) engine.Provider {
-	if a.Order == tempsLast {
+	if a.Ordering == OrderingTempsLast {
 		return engine.Poll(interval, dwmbar.MergeGetters(" ",
 			dwmbar.GetterKind{
 				Kind:   dwmbar.KindFans,
@@ -33,8 +37,7 @@ func New(interval time.Duration, a Args) engine.Provider {
 			},
 		))
 	}
-
-	// Default tempsFirst
+	// Default ordering
 	return engine.Poll(interval, dwmbar.MergeGetters(" ",
 		dwmbar.GetterKind{
 			Kind:   dwmbar.KindTemperatures,

@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"dwmbar"
-
 	"dwmbar/engine/v2"
 )
 
@@ -85,7 +84,7 @@ func fakePollCtx(g func() (fmt.Stringer, error)) engine.Provider {
 	}
 }
 
-func TestMergeFieldsDebug(t *testing.T) {
+func TestDebugMergeFields(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skip")
 	}
@@ -125,7 +124,7 @@ func TestMergeFieldsDebug(t *testing.T) {
 	})
 }
 
-func TestMergeFieldsLive(t *testing.T) {
+func TestDebugMergeFieldsLive(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skip")
 	}

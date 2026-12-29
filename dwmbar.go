@@ -17,6 +17,7 @@ const (
 	KindBattery
 	KindBrightness
 	KindTemperatures
+	KindThermals
 	KindWifi
 )
 
@@ -33,7 +34,20 @@ type Field struct {
 }
 
 // Kinds returns all supported Kinds in display order (matching bar.String)
-func Kinds() [7]Kind {
+func Kinds() [8]Kind {
+	return [8]Kind{
+		KindVolume,
+		KindBrightness,
+		KindFans,
+		KindTemperatures,
+		KindWifi,
+		KindBattery,
+		KindClock,
+		KindThermals,
+	}
+}
+
+func KindsDefault() [7]Kind {
 	return [7]Kind{
 		KindVolume,
 		KindBrightness,
@@ -61,6 +75,8 @@ func (k Kind) String() string {
 		return "temperature"
 	case KindWifi:
 		return "wifi"
+	case KindThermals:
+		return "thermals"
 	}
 	panic("uncaught kind=" + fmt.Sprintf("%d", k))
 }
@@ -88,6 +104,8 @@ func FieldText(k Kind, v fmt.Stringer, err error) string {
 	return Field{Kind: k, Value: v, Err: err}.String()
 }
 
+// Merge provides [fmt.Stringer] implementation that simply just appends Fields,
+// delimited by [Merge.Delim]
 type Merge struct {
 	Delim  string
 	Fields []Field
@@ -120,6 +138,8 @@ type GetterKind struct {
 	Getter
 }
 
+// MergeGetters returns a new Getter that calls
+// all of getters and return a [Merge] result.
 func MergeGetters(delim string, getters ...GetterKind) Getter {
 	fields := make([]Field, len(getters))
 	return func() (fmt.Stringer, error) {

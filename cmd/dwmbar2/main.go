@@ -7,23 +7,14 @@ package main
 import (
 	"bytes"
 	"context"
-	"fmt"
 	"os"
 	"os/signal"
 	"sync"
 	"syscall"
 	"time"
 
-	"dwmbar"
-	"dwmbar/battery"
-	"dwmbar/brightness"
-	"dwmbar/clock"
 	"dwmbar/config"
 	"dwmbar/engine/v2"
-	"dwmbar/fans"
-	"dwmbar/temperatures"
-	"dwmbar/volume"
-	"dwmbar/wifi"
 )
 
 func main() {
@@ -52,7 +43,7 @@ func layout(c config.Config) engine.Layout {
 	for i, k := range displays {
 		slots[i] = engine.Slot{
 			Kind:     k,
-			Provider: provider(k, c),
+			Provider: c.Provider(k),
 		}
 	}
 	return engine.Layout{
@@ -110,45 +101,4 @@ func watchConfig(ctx context.Context, layouts chan<- engine.Layout) {
 			return
 		}
 	}
-}
-
-func provider(k dwmbar.Kind, c config.Config) engine.Provider {
-	switch k {
-	case dwmbar.KindVolume:
-		return volume.New(
-			c.Volume.IntervalDuration(),
-			c.Volume.Settings,
-		)
-	case dwmbar.KindWifi:
-		return wifi.New(
-			c.Wifi.IntervalDuration(),
-			c.Wifi.Settings,
-		)
-	case dwmbar.KindClock:
-		return clock.New(
-			c.Clock.IntervalDuration(),
-			c.Clock.Settings,
-		)
-	case dwmbar.KindFans:
-		return fans.New(
-			c.Fans.IntervalDuration(),
-			c.Fans.Settings,
-		)
-	case dwmbar.KindBattery:
-		return battery.New(
-			c.Battery.IntervalDuration(),
-			c.Battery.Settings,
-		)
-	case dwmbar.KindBrightness:
-		return brightness.New(
-			c.Brightness.IntervalDuration(),
-			c.Brightness.Settings,
-		)
-	case dwmbar.KindTemperatures:
-		return temperatures.New(
-			c.Temperatures.IntervalDuration(),
-			c.Temperatures.Settings,
-		)
-	}
-	panic("unknown provider: " + fmt.Sprintf("%d", k))
 }
