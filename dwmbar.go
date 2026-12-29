@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 )
 
 // Kind is our enum for field types
@@ -141,8 +142,8 @@ type GetterKind struct {
 // MergeGetters returns a new Getter that calls
 // all of getters and return a [Merge] result.
 func MergeGetters(delim string, getters ...GetterKind) Getter {
-	fields := make([]Field, len(getters))
 	return func() (fmt.Stringer, error) {
+		fields := make([]Field, len(getters))
 		for i := range getters {
 			v, err := getters[i].Getter()
 			fields[i] = Field{
@@ -151,6 +152,27 @@ func MergeGetters(delim string, getters ...GetterKind) Getter {
 				Err:   err,
 			}
 		}
+		return Merge{Delim: delim, Fields: fields}, nil
+	}
+}
+
+// MergeGettersConcurrent returns a new Getter that calls
+// all of getters concurrently and return a [Merge] result.
+func MergeGettersConcurrent(delim string, getters ...GetterKind) Getter {
+	return func() (fmt.Stringer, error) {
+		fields := make([]Field, len(getters))
+		var wg sync.WaitGroup
+		for i := range getters {
+			wg.Go(func() {
+				v, err := getters[i].Getter()
+				fields[i] = Field{
+					Kind:  getters[i].Kind,
+					Value: v,
+					Err:   err,
+				}
+			})
+		}
+		wg.Wait()
 		return Merge{Delim: delim, Fields: fields}, nil
 	}
 }
