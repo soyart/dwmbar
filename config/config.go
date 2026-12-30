@@ -173,11 +173,6 @@ func (c Config) provider(k dwmbar.Kind) engine.Provider {
 			c.Clock.IntervalDuration(),
 			c.Clock.Settings,
 		)
-	case dwmbar.KindFans:
-		return fans.New(
-			c.Fans.IntervalDuration(),
-			c.Fans.Settings,
-		)
 	case dwmbar.KindBattery:
 		return battery.New(
 			c.Battery.IntervalDuration(),
@@ -193,12 +188,16 @@ func (c Config) provider(k dwmbar.Kind) engine.Provider {
 			c.Temperatures.IntervalDuration(),
 			c.Temperatures.Settings,
 		)
-
-		// Special config: thermals borrows other config
+	case dwmbar.KindFans:
+		return fans.New(
+			c.Fans.IntervalDuration(),
+			c.Fans.Settings,
+		)
 	case dwmbar.KindThermals:
 		if c.Thermals == nil {
 			return engine.ProviderError(errors.New("missing config"))
 		}
+		// Special config: thermals borrows others' config values
 		cfg := *c.Thermals
 		return thermals.New(
 			cfg.IntervalDuration(),
