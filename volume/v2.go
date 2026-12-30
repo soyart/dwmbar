@@ -20,20 +20,21 @@ func New(interval time.Duration, args Args) engine.Provider {
 		refresh = refreshDefault
 	}
 	switch args.Backend {
-	case BackendPulseAudio:
-		return engine.Poll(refresh, getVolumePulseDBusV2)
-
-	case BackendPipewire, "":
-		return engine.Poll(refresh, getVolumeWpctlV2)
+	case BackendPulseAudioSocket, "": // Default
+		return engine.Watch(sessionPulseSocket(refresh))
 
 	case BackendPulseAudioDBus:
 		return engine.Watch(sessionPulseDBus(refresh))
 
-	case BackendPulseAudioSocket:
-		return engine.Watch(sessionPulseSocket(refresh))
-
 	case BackendPipewireSocket:
 		return engine.Watch(sessionPipewireSocket)
+
+	case BackendPulseAudio:
+		return engine.Poll(refresh, getVolumePulseDBusV2)
+
+	case BackendPipewire:
+		return engine.Poll(refresh, getVolumeWpctlV2)
+
 	}
 	return engine.ProviderError(fmt.Errorf("unknown audio volume backend: `%s`", args.Backend))
 }

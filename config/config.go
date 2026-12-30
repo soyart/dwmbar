@@ -196,15 +196,16 @@ func (c Config) provider(k dwmbar.Kind) engine.Provider {
 
 		// Special config: thermals borrows other config
 	case dwmbar.KindThermals:
-		if c.Thermals != nil {
-			cfg := *c.Thermals
-			return thermals.New(
-				cfg.IntervalDuration(),
-				cfg.Settings,
-				c.Temperatures.Settings,
-				c.Fans.Settings,
-			)
+		if c.Thermals == nil {
+			return engine.ProviderError(errors.New("missing config"))
 		}
+		cfg := *c.Thermals
+		return thermals.New(
+			cfg.IntervalDuration(),
+			cfg.Settings,
+			c.Temperatures.Settings,
+			c.Fans.Settings,
+		)
 	}
 	return engine.ProviderError(fmt.Errorf("unexpected field name '%s'", k))
 }

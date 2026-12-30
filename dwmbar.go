@@ -35,7 +35,12 @@ type Field struct {
 }
 
 // Kinds returns all supported Kinds in display order (matching bar.String)
-func Kinds() [8]Kind {
+func Kinds() []Kind {
+	array := kinds()
+	return array[:]
+}
+
+func kinds() [8]Kind {
 	return [8]Kind{
 		KindVolume,
 		KindBrightness,
@@ -72,7 +77,7 @@ func (k Kind) String() string {
 	case KindBrightness:
 		return "brightness"
 	case KindTemperatures:
-		return "temperature"
+		return "temperatures"
 	case KindWifi:
 		return "wifi"
 	case KindThermals:
