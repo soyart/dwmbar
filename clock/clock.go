@@ -7,7 +7,7 @@ import (
 	"dwmbar"
 )
 
-const LayoutDefault = "Monday, Jan 02 > 15:04"
+const LayoutDefault = "Mon, Jan 02 15:04"
 
 type clock struct {
 	now    time.Time

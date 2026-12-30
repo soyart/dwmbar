@@ -37,10 +37,8 @@ type Config struct {
 	Brightness   WithInterval[brightness.Args]   `json:"brightness"`
 	Wifi         WithInterval[wifi.Args]         `json:"wifi"`
 
-	Thermals Optional[WithInterval[thermals.Args]] `json:"thermals,omitempty"`
+	Thermals *WithInterval[thermals.Args] `json:"thermals,omitempty"`
 }
-
-type Optional[T any] *T
 
 func (c Config) DisplayOrder() []dwmbar.Kind {
 	return dwmbar.KindsFromStrings(c.Fields)
@@ -76,57 +74,62 @@ func NewFromJSON(j []byte) Config {
 func Default() Config {
 	return Config{
 		Title:      usernameAtHost(),
-		AutoReload: duration(time.Second * 20),
+		AutoReload: duration(time.Second * 15),
 		Fields: func() []string {
 			all := dwmbar.KindsDefault()
 			return dwmbar.KindStrings(all[:])
 		}(),
 		Clock: WithInterval[clock.Args]{
-			Interval: duration(1 * time.Second),
+			Interval: duration(time.Millisecond * 400),
 			Settings: clock.Args{
 				// https://go.dev/src/time/format.go
 				Layout: clock.LayoutDefault,
 			},
 		},
 		Volume: WithInterval[volume.Args]{
-			Interval: duration(1 * time.Second),
+			Interval: duration(time.Second),
 			Settings: volume.Args{
 				Backend: volume.BackendPipewireSocket,
 			},
 		},
 		Fans: WithInterval[fans.Args]{
-			Interval: duration(1 * time.Second),
+			Interval: duration(time.Second),
 			Settings: fans.Args{
 				Cache: true,
 				Limit: 2,
 			},
 		},
 		Temperatures: WithInterval[temperatures.Args]{
-			Interval: duration(5 * time.Second),
+			Interval: duration(time.Second * 5),
 			Settings: temperatures.Args{
 				Cache: true,
 				Merge: true,
 			},
 		},
 		Battery: WithInterval[battery.Args]{
-			Interval: duration(5 * time.Second),
+			Interval: duration(time.Second * 5),
 			Settings: battery.Args{
 				Cache: true,
 			},
 		},
 		Brightness: WithInterval[brightness.Args]{
-			Interval: duration(500 * time.Millisecond),
+			Interval: duration(time.Millisecond * 500),
 			Settings: brightness.Args{
 				Cache: true,
 			},
 		},
 		Wifi: WithInterval[wifi.Args]{
-			Interval: duration(30 * time.Second), // Heartbeat interval for signal fallback
+			Interval: duration(time.Second * 10), // Heartbeat interval for signal fallback
 			Settings: wifi.Args{
 				Backend: wifi.BackendAuto,
 			},
 		},
-		Thermals: nil,
+		Thermals: &WithInterval[thermals.Args]{
+			Interval: duration(time.Second * 3),
+			Settings: thermals.Args{
+				Ordering: thermals.OrderingTempsFirst,
+			},
+		},
 	}
 }
 

@@ -48,12 +48,11 @@ func Kinds() [8]Kind {
 	}
 }
 
-func KindsDefault() [7]Kind {
-	return [7]Kind{
+func KindsDefault() [6]Kind {
+	return [6]Kind{
 		KindVolume,
 		KindBrightness,
-		KindFans,
-		KindTemperatures,
+		KindThermals,
 		KindWifi,
 		KindBattery,
 		KindClock,
@@ -121,13 +120,6 @@ func (m Merge) String() string {
 		s.WriteString(f.String())
 	}
 	return s.String()
-}
-
-func MergeFields(delim string, fields ...Field) Merge {
-	return Merge{
-		Delim:  delim,
-		Fields: fields,
-	}
 }
 
 // Getter is any simple function that returns a stringer.
