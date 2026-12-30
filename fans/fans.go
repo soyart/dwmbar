@@ -48,7 +48,7 @@ func getFans(fanPaths []string, limitConfig uint16) (fans, error) {
 	if limit <= 0 {
 		limit = len(fanPaths)
 	}
-	rpms := make([]uint32, limitConfig)
+	rpms := make([]uint32, limit)
 	for i, fanFile := range fanPaths {
 		if i >= limit {
 			break
