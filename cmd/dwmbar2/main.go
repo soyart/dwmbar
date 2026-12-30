@@ -37,21 +37,6 @@ func run(ctx context.Context) {
 	wg.Wait()
 }
 
-func layout(c config.Config) engine.Layout {
-	displays := c.DisplayOrder()
-	slots := make([]engine.Slot, len(displays))
-	for i, k := range displays {
-		slots[i] = engine.Slot{
-			Kind:     k,
-			Provider: c.Provider(k),
-		}
-	}
-	return engine.Layout{
-		Title: c.Title,
-		Slots: slots,
-	}
-}
-
 // watchConfig sends the first layout from the config file as it is now,
 // then a new layout whenever the file's bytes change, until ctx is done.
 // It closes layouts when it returns, which stops reloads in [engine.Run].
@@ -60,13 +45,13 @@ func watchConfig(ctx context.Context, layouts chan<- engine.Layout) {
 
 	configPath, err := config.Path()
 	if err != nil {
-		layouts <- layout(config.NewFromJSON(nil)) // defaults, and no reloads
+		layouts <- config.NewFromJSON(nil).Layout() // defaults, and no reloads
 		return
 	}
 
 	last, _ := os.ReadFile(configPath)
 	conf := config.NewFromJSON(last)
-	layouts <- layout(conf)
+	layouts <- conf.Layout()
 	if conf.AutoReload.Duration() == 0 {
 		return
 	}
@@ -96,7 +81,7 @@ func watchConfig(ctx context.Context, layouts chan<- engine.Layout) {
 		}
 		last = data
 		select {
-		case layouts <- layout(config.NewFromJSON(last)):
+		case layouts <- config.NewFromJSON(last).Layout():
 		case <-ctx.Done(): // Run has stopped reading
 			return
 		}

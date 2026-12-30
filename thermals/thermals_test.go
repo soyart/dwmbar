@@ -17,36 +17,51 @@ func TestDebugThermals(t *testing.T) {
 	}
 
 	t.Run("default ordering=0", func(t *testing.T) {
-		testDebugThermals(t, thermals.Args{
-			Temperatures: temperatures.Args{
+		testDebugThermals(
+			t,
+			thermals.Args{},
+			temperatures.Args{
 				Cache: true,
 				Merge: true,
 			},
-			Fans: fans.Args{
+			fans.Args{
 				Cache: true,
 				Limit: 3,
 			},
-		})
+		)
 	})
 
 	t.Run("ordering=1", func(t *testing.T) {
-		testDebugThermals(t, thermals.Args{
-			Ordering: thermals.OrderingTempsLast,
-			Temperatures: temperatures.Args{
+		testDebugThermals(
+			t,
+			thermals.Args{
+				Ordering: thermals.OrderingTempsLast,
+			},
+			temperatures.Args{
 				Cache: true,
 				Merge: true,
 			},
-			Fans: fans.Args{
+			fans.Args{
 				Cache: true,
 				Limit: 3,
 			},
-		})
+		)
 	})
 }
 
-func testDebugThermals(t *testing.T, a thermals.Args) {
+func testDebugThermals(
+	t *testing.T,
+	args thermals.Args,
+	argsTemps temperatures.Args,
+	argsFans fans.Args,
+) {
 	t.Helper()
-	poller := thermals.New(time.Second, a)
+	poller := thermals.New(
+		time.Second,
+		args,
+		argsTemps,
+		argsFans,
+	)
 	ctx, cancel := context.WithCancel(t.Context())
 	go poller(ctx, func(v fmt.Stringer, err error) {
 		if err != nil {

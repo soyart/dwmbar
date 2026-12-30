@@ -61,19 +61,7 @@ func New() (Config, error) {
 		fmt.Fprintf(os.Stderr, "reading config file '%s': %s\n", configPath, err.Error())
 		return Config{}, err
 	}
-	// Use default if file is empty
-	if len(j) == 0 {
-		return Default(), nil
-	}
-
-	var conf Config
-	err = json.Unmarshal(j, &conf)
-	if err != nil {
-		conf = Default()
-		fmt.Fprintf(os.Stderr, "unmarshaling json file '%s': %s\n", configPath, err.Error())
-		fmt.Fprintf(os.Stderr, "using default config: %+v\n", conf)
-	}
-	return overrideEmpty(conf), nil
+	return NewFromJSON(j), nil
 }
 
 func NewFromJSON(j []byte) Config {
@@ -142,7 +130,30 @@ func Default() Config {
 	}
 }
 
-func (c Config) Provider(k dwmbar.Kind) engine.Provider {
+func (c Config) Layout() engine.Layout {
+	return engine.Layout{
+		Title: c.Title,
+		Slots: c.Slots(),
+	}
+}
+
+func (c Config) Slots() []engine.Slot {
+	kinds := dwmbar.KindsFromStrings(c.Fields)
+	slots := make([]engine.Slot, len(c.Fields))
+	for i, cf := range c.Fields {
+		kind := kinds[i]
+		if kind.String() != cf {
+			panic("unexpected value " + cf)
+		}
+		slots[i] = engine.Slot{
+			Kind:     kind,
+			Provider: c.provider(kind),
+		}
+	}
+	return slots
+}
+
+func (c Config) provider(k dwmbar.Kind) engine.Provider {
 	switch k {
 	case dwmbar.KindVolume:
 		return volume.New(
@@ -180,12 +191,15 @@ func (c Config) Provider(k dwmbar.Kind) engine.Provider {
 			c.Temperatures.Settings,
 		)
 
+		// Special config: thermals borrows other config
 	case dwmbar.KindThermals:
 		if c.Thermals != nil {
 			cfg := *c.Thermals
 			return thermals.New(
 				cfg.IntervalDuration(),
 				cfg.Settings,
+				c.Temperatures.Settings,
+				c.Fans.Settings,
 			)
 		}
 	}
