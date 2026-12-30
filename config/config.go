@@ -206,7 +206,7 @@ func (c Config) provider(k dwmbar.Kind) engine.Provider {
 			)
 		}
 	}
-	panic("unknown provider: " + fmt.Sprintf("%d", k))
+	return engine.ProviderError(fmt.Errorf("unexpected field name '%s'", k))
 }
 
 type WithInterval[T any] struct {
