@@ -20,7 +20,7 @@ type battery struct {
 
 type Args struct {
 	Cache bool   `json:"cache"`
-	Path  string `json:"path"`
+	Path  string `json:"path,omitempty"`
 }
 
 func (b battery) String() string {

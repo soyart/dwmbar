@@ -19,7 +19,7 @@ type fans struct {
 type Args struct {
 	Cache bool   `json:"cache"`
 	Limit uint16 `json:"limit"`
-	Path  string `json:"path"`
+	Path  string `json:"path,omitempty"`
 }
 
 func (f fans) String() string {

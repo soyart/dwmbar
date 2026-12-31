@@ -24,8 +24,8 @@ type temperature struct {
 
 type Args struct {
 	Cache    bool     `json:"cache"`
-	Merge    bool     `json:"merge"`    // Merge multiple temps into an average
-	Patterns []string `json:"patterns"` // Globs of temp*_input files to read, empty means [PatternsCPU]
+	Merge    bool     `json:"merge"`              // Merge multiple temps into an average
+	Patterns []string `json:"patterns,omitempty"` // Globs of temp*_input files to read, empty means [PatternsCPU]
 }
 
 func PatternsCPU() []string {
