@@ -9,6 +9,11 @@ import (
 	"dwmbar"
 )
 
+const (
+	PatternAMD   = "/sys/bus/pci/drivers/k10temp/*/hwmon/hwmon*/temp*_input"
+	PatternIntel = "/sys/bus/pci/drivers/k10temp/*/hwmon/hwmon*/temp*_input"
+)
+
 type temperature struct {
 	cpus  []int
 	merge bool
@@ -20,15 +25,10 @@ type Args struct {
 	Patterns []string `json:"patterns"` // Globs of temp*_input files to read, empty means [PatternsCPU]
 }
 
-// PatternsCPU returns globs that only match CPU sensors, on AMD and Intel.
-//
-// They go through the driver's directory because hwmon numbers may change between boots,
-// and /sys/class/hwmon also lists other devices, e.g. disks, wifi and GPUs,
-// some of which are slow to read.
 func PatternsCPU() []string {
 	return []string{
-		"/sys/bus/pci/drivers/k10temp/*/hwmon/hwmon*/temp*_input",
-		"/sys/bus/platform/drivers/coretemp/*/hwmon/hwmon*/temp*_input",
+		PatternAMD,
+		PatternIntel,
 	}
 }
 
