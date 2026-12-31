@@ -50,7 +50,13 @@ type FileReader struct {
 // NewFileReader returns a new [FileReader] that lives as long as ctx does.
 func NewFileReader(ctx context.Context, path string) *FileReader {
 	r := &FileReader{path: path}
-	context.AfterFunc(ctx, r.close)
+	context.AfterFunc(ctx, func() {
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		// Only set on context done. Will block subsequent reads.
+		r.closed = true
+		r.closeFileNoMutex()
+	})
 	return r
 }
 
@@ -62,7 +68,7 @@ func (r *FileReader) Read() (string, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
-	if r.closed {
+	if r.closed { // Closed after ctx canceled
 		return "", fmt.Errorf("read %s: %w", r.path, os.ErrClosed)
 	}
 	if r.file == nil {
@@ -74,23 +80,19 @@ func (r *FileReader) Read() (string, error) {
 	}
 
 	// Reading from offset 0 makes sysfs produce a new value
+	//
+	// We expect ReadAt to return io.EOF, as in, the file was read in full.
+	// If no error at all, then ReadAt never reached EOF, and our read is missing data.
 	var buf [fileReaderBufSize]byte
 	n, err := r.file.ReadAt(buf[:], 0)
 	if err == nil { // buf is full, so there may be more
 		err = fmt.Errorf("read %s: file has %d bytes or more", r.path, len(buf))
 	}
-	if err != io.EOF {
+	if err != io.EOF { // Other errors = close this file
 		r.closeFileNoMutex()
 		return "", err
 	}
 	return strings.TrimSpace(string(buf[:n])), nil
-}
-
-func (r *FileReader) close() {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	r.closed = true
-	r.closeFileNoMutex()
 }
 
 // closeFileNoMutex must be called with r.mu held
