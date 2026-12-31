@@ -10,13 +10,16 @@ import (
 	"dwmbar"
 )
 
+const DefaultPath = "/sys/class/backlight/*"
+
 type brightness struct {
 	value uint
 	max   uint
 }
 
 type Args struct {
-	Cache bool `json:"cache"`
+	Cache bool   `json:"cache"`
+	Path  string `json:"path"`
 }
 
 func (b brightness) String() string {
@@ -26,9 +29,11 @@ func (b brightness) String() string {
 // NewGetter returns a getter for the first backlight.
 // If args.Cache is true, it keeps the backlight's files open until ctx is done.
 func NewGetter(ctx context.Context, args Args) dwmbar.Getter {
-	const pattern = "/sys/class/backlight/*"
+	if len(args.Path) == 0 {
+		args.Path = DefaultPath
+	}
 	if args.Cache {
-		path := dwmbar.FindFirstMatch(pattern)
+		path := dwmbar.FindFirstMatch(args.Path)
 		if path == "" {
 			return getterNoPath
 		}
@@ -41,7 +46,7 @@ func NewGetter(ctx context.Context, args Args) dwmbar.Getter {
 		}
 	}
 	return func() (fmt.Stringer, error) {
-		path := dwmbar.FindFirstMatch(pattern)
+		path := dwmbar.FindFirstMatch(args.Path)
 		if path == "" {
 			return getterNoPath()
 		}

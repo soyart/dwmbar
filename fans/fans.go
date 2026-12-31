@@ -9,7 +9,7 @@ import (
 	"dwmbar"
 )
 
-const pattern = "/sys/class/hwmon/hwmon*/fan*_input"
+const DefaultPath = "/sys/class/hwmon/hwmon*/fan*_input"
 
 type fans struct {
 	rpms  []uint32 // rpms stores RPMs of <limit> fans
@@ -19,6 +19,7 @@ type fans struct {
 type Args struct {
 	Cache bool   `json:"cache"`
 	Limit uint16 `json:"limit"`
+	Path  string `json:"path"`
 }
 
 func (f fans) String() string {
@@ -34,8 +35,11 @@ func (f fans) String() string {
 
 // NewGetter returns a getter for the first args.Limit fans, or all if it's 0.
 func NewGetter(ctx context.Context, args Args) dwmbar.Getter {
+	if len(args.Path) == 0 {
+		args.Path = DefaultPath
+	}
 	if args.Cache {
-		paths := findPaths(args.Limit)
+		paths := findPaths(args.Path, args.Limit)
 		files := make([]*dwmbar.FileOpenReader, len(paths))
 		for i := range paths {
 			files[i] = dwmbar.NewFileOpenReader(ctx, paths[i])
@@ -49,7 +53,7 @@ func NewGetter(ctx context.Context, args Args) dwmbar.Getter {
 		}
 	}
 	return func() (fmt.Stringer, error) {
-		paths := findPaths(args.Limit)
+		paths := findPaths(args.Path, args.Limit)
 		states := make([]string, len(paths))
 		for i := range paths {
 			states[i] = dwmbar.ReadFile(paths[i])
@@ -58,7 +62,7 @@ func NewGetter(ctx context.Context, args Args) dwmbar.Getter {
 	}
 }
 
-func findPaths(limit uint16) []string {
+func findPaths(pattern string, limit uint16) []string {
 	paths := dwmbar.FindAllMatches(pattern)
 	if limit > 0 && len(paths) > int(limit) {
 		return paths[:limit]

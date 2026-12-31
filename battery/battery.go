@@ -11,13 +11,16 @@ import (
 	"dwmbar"
 )
 
+const DefaultPath = "/sys/class/power_supply/BAT*"
+
 type battery struct {
 	percentage uint
 	status     string
 }
 
 type Args struct {
-	Cache bool `json:"cache"`
+	Cache bool   `json:"cache"`
+	Path  string `json:"path"`
 }
 
 func (b battery) String() string {
@@ -29,9 +32,11 @@ func (b battery) String() string {
 
 // NewGetter returns a getter for the first battery.
 func NewGetter(ctx context.Context, args Args) dwmbar.Getter {
-	const pattern = "/sys/class/power_supply/BAT*"
+	if len(args.Path) == 0 {
+		args.Path = DefaultPath
+	}
 	if args.Cache {
-		path := dwmbar.FindFirstMatch(pattern)
+		path := dwmbar.FindFirstMatch(args.Path)
 		if path == "" {
 			return getterNoPath
 		}
@@ -44,7 +49,7 @@ func NewGetter(ctx context.Context, args Args) dwmbar.Getter {
 		}
 	}
 	return func() (fmt.Stringer, error) {
-		path := dwmbar.FindFirstMatch(pattern)
+		path := dwmbar.FindFirstMatch(args.Path)
 		if path == "" {
 			return getterNoPath()
 		}

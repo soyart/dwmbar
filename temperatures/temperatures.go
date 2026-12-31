@@ -35,6 +35,37 @@ func PatternsCPU() []string {
 	}
 }
 
+// NewGetter returns a getter for args.Patterns.
+// If args.Cache is true, it keeps the sensor files open until ctx is done.
+func NewGetter(ctx context.Context, args Args) dwmbar.Getter {
+	if len(args.Patterns) == 0 {
+		args.Patterns = PatternsCPU()
+	}
+	if args.Cache {
+		paths := findPaths(args.Patterns)
+		files := make([]*dwmbar.FileOpenReader, len(paths))
+		for i := range paths {
+			files[i] = dwmbar.NewFileOpenReader(ctx, paths[i])
+		}
+		return func() (fmt.Stringer, error) {
+			states := make([]string, len(files))
+			for i := range files {
+				states[i], _ = files[i].Read() // Unreadable sensors are skipped
+			}
+			return parseTemperatures(states, args.Merge)
+		}
+	}
+
+	return func() (fmt.Stringer, error) {
+		paths := findPaths(args.Patterns)
+		states := make([]string, len(paths))
+		for i := range paths {
+			states[i] = dwmbar.ReadFile(paths[i])
+		}
+		return parseTemperatures(states, args.Merge)
+	}
+}
+
 func (f temperature) String() string {
 	if len(f.cpus) == 0 {
 		panic("unexpected empty cpu temperature paths")
@@ -55,38 +86,6 @@ func (f temperature) String() string {
 		fmt.Fprintf(s, " cpus[%d]:%d", i, temp)
 	}
 	return s.String()
-}
-
-// NewGetter returns a getter for args.Patterns.
-// If args.Cache is true, it keeps the sensor files open until ctx is done.
-func NewGetter(ctx context.Context, args Args) dwmbar.Getter {
-	patterns := args.Patterns
-	if len(patterns) == 0 {
-		patterns = PatternsCPU()
-	}
-	if args.Cache {
-		paths := findPaths(patterns)
-		files := make([]*dwmbar.FileOpenReader, len(paths))
-		for i := range paths {
-			files[i] = dwmbar.NewFileOpenReader(ctx, paths[i])
-		}
-		return func() (fmt.Stringer, error) {
-			states := make([]string, len(files))
-			for i := range files {
-				states[i], _ = files[i].Read() // Unreadable sensors are skipped
-			}
-			return parseTemperatures(states, args.Merge)
-		}
-	}
-
-	return func() (fmt.Stringer, error) {
-		paths := findPaths(patterns)
-		states := make([]string, len(paths))
-		for i := range paths {
-			states[i] = dwmbar.ReadFile(paths[i])
-		}
-		return parseTemperatures(states, args.Merge)
-	}
 }
 
 func findPaths(patterns []string) []string {
