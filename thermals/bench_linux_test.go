@@ -30,7 +30,7 @@ func BenchmarkThermals(b *testing.B) {
 	}
 	rpms := dwmbar.GetterKind{
 		Kind:   dwmbar.KindFans,
-		Getter: fans.NewGetter(c.Fans.Settings),
+		Getter: fans.NewGetter(b.Context(), c.Fans.Settings),
 	}
 	// The merged getters keep errors in their fields, so check for errors here:
 	// a getter that fails early would look fast.

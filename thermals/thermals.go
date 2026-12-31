@@ -35,7 +35,7 @@ func NewGetter(ctx context.Context, arg Args, argTemps temperatures.Args, argFan
 		return dwmbar.MergeGettersConcurrent(" ",
 			dwmbar.GetterKind{
 				Kind:   dwmbar.KindFans,
-				Getter: fans.NewGetter(argFans),
+				Getter: fans.NewGetter(ctx, argFans),
 			},
 			dwmbar.GetterKind{
 				Kind:   dwmbar.KindTemperatures,
@@ -51,7 +51,7 @@ func NewGetter(ctx context.Context, arg Args, argTemps temperatures.Args, argFan
 		},
 		dwmbar.GetterKind{
 			Kind:   dwmbar.KindFans,
-			Getter: fans.NewGetter(argFans),
+			Getter: fans.NewGetter(ctx, argFans),
 		},
 	)
 }

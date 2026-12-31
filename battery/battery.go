@@ -1,6 +1,7 @@
 package battery
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"path/filepath"
@@ -26,30 +27,43 @@ func (b battery) String() string {
 	return fmt.Sprintf("battery(%s): %d%%", b.status, b.percentage)
 }
 
-func NewGetter(args Args) dwmbar.Getter {
+// NewGetter returns a getter for the first battery.
+func NewGetter(ctx context.Context, args Args) dwmbar.Getter {
 	const pattern = "/sys/class/power_supply/BAT*"
 	if args.Cache {
-		cachedPath := dwmbar.FindFirstMatch(pattern)
+		path := dwmbar.FindFirstMatch(pattern)
+		if path == "" {
+			return getterNoPath
+		}
+		capacityFile := dwmbar.NewFileReader(ctx, filepath.Join(path, "capacity"))
+		statusFile := dwmbar.NewFileReader(ctx, filepath.Join(path, "status"))
 		return func() (fmt.Stringer, error) {
-			return getBattery(cachedPath)
+			capacityState, _ := capacityFile.Read() // parseBattery reports empty capacity
+			statusState, _ := statusFile.Read()     // Empty status is shown as unknown
+			return parseBattery(capacityState, statusState)
 		}
 	}
 	return func() (fmt.Stringer, error) {
 		path := dwmbar.FindFirstMatch(pattern)
-		return getBattery(path)
+		if path == "" {
+			return getterNoPath()
+		}
+		return parseBattery(
+			dwmbar.ReadFile(filepath.Join(path, "capacity")),
+			dwmbar.ReadFile(filepath.Join(path, "status")),
+		)
 	}
 }
 
-func getBattery(path string) (battery, error) {
-	if path == "" {
-		return battery{}, errors.New("empty battery path")
-	}
-	capacityState := dwmbar.ReadFile(filepath.Join(path, "capacity"))
+func getterNoPath() (fmt.Stringer, error) {
+	return battery{}, errors.New("empty battery path")
+}
+
+func parseBattery(capacityState, statusState string) (battery, error) {
 	percent, err := strconv.ParseInt(capacityState, 10, 32)
 	if err != nil {
 		return battery{}, err
 	}
-	statusState := dwmbar.ReadFile(filepath.Join(path, "status"))
 	return battery{
 		percentage: uint(percent),
 		status:     strings.ToLower(statusState),

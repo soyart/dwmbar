@@ -116,7 +116,7 @@ func PrintLongHelp(w io.Writer) {
 			provider: providerPoller,
 			info: []string{
 				"Battery percentage",
-				"If cached is true, sysfs path is saved on startup and will be used until the end of lifecycle",
+				"If cache is true, sysfs files are found on startup and kept open until the end of lifecycle",
 			},
 			backends: "[poll] sysfs",
 			exampleConf: WithInterval[battery.Args]{
@@ -131,7 +131,7 @@ func PrintLongHelp(w io.Writer) {
 			provider: providerPoller,
 			info: []string{
 				"Screen brightness percentage",
-				"If cached is true, sysfs path is saved on startup and will be used until the end of lifecycle",
+				"If cache is true, sysfs files are found on startup and kept open until the end of lifecycle",
 			},
 			backends: "[poll] sysfs",
 			exampleConf: WithInterval[brightness.Args]{
@@ -145,20 +145,23 @@ func PrintLongHelp(w io.Writer) {
 			kind:     dwmbar.KindTemperatures.String(),
 			provider: providerPoller,
 			info: []string{
-				"CPU temperature(s) in degree celsius",
-				"If cached is true, sysfs path is saved on startup and will be used until the end of lifecycle",
+				"Temperature(s) in degree celsius, CPU only by default",
+				"If cache is true, sysfs files are found on startup and kept open until the end of lifecycle",
 				"Supports merging (averaging) values from multiple sensors",
-				"Config `patterns` is a list of globs of sensor files to read, e.g. `/sys/class/hwmon/hwmon*/temp*_input` for all sensors",
-				"If `patterns` is empty, only CPU sensors are read (AMD k10temp and Intel coretemp)",
+				"Config `patterns` is a list of globs of sensor files to read. If empty, only CPU sensors are read",
+				"AMD CPU: " + temperatures.PatternAMD,
+				"Intel CPU: " + temperatures.PatternIntel,
+				"NVMe disks: " + temperatures.PatternNVMe,
+				"All sensors, some of which are slow to read: " + temperatures.PatternAll,
 				"Temperatures can also be shown in `thermals`",
 			},
 			backends: "[poll] sysfs",
 			exampleConf: WithInterval[temperatures.Args]{
-				Interval: duration(time.Millisecond * 500),
+				Interval: duration(time.Second * 5),
 				Settings: temperatures.Args{
 					Cache:    true,
 					Merge:    false,
-					Patterns: temperatures.PatternsCPU(),
+					Patterns: append(temperatures.PatternsCPU(), temperatures.PatternNVMe),
 				},
 			},
 		},
@@ -167,7 +170,7 @@ func PrintLongHelp(w io.Writer) {
 			provider: providerPoller,
 			info: []string{
 				"Fans RPM",
-				"If cached is true, sysfs path is saved on startup and will be used until the end of lifecycle",
+				"If cache is true, sysfs files are found on startup and kept open until the end of lifecycle",
 				"Supports limiting fan RPMs shown, just in case the machine has too many fans to fit the bar",
 				"Fans can also be shown in `thermals`",
 			},

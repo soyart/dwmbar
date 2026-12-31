@@ -2,11 +2,14 @@ package fans
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"strconv"
 
 	"dwmbar"
 )
+
+const pattern = "/sys/class/hwmon/hwmon*/fan*_input"
 
 type fans struct {
 	rpms  []uint32 // rpms stores RPMs of <limit> fans
@@ -29,31 +32,44 @@ func (f fans) String() string {
 	return result.String()
 }
 
-func NewGetter(args Args) dwmbar.Getter {
-	const pattern = "/sys/class/hwmon/hwmon*/fan*_input"
+// NewGetter returns a getter for the first args.Limit fans, or all if it's 0.
+func NewGetter(ctx context.Context, args Args) dwmbar.Getter {
 	if args.Cache {
-		cachedPaths := dwmbar.FindAllMatches(pattern)
+		paths := findPaths(args.Limit)
+		files := make([]*dwmbar.FileReader, len(paths))
+		for i := range paths {
+			files[i] = dwmbar.NewFileReader(ctx, paths[i])
+		}
 		return func() (fmt.Stringer, error) {
-			return getFans(cachedPaths, args.Limit)
+			states := make([]string, len(files))
+			for i := range files {
+				states[i], _ = files[i].Read() // Unreadable fans are shown as 0
+			}
+			return parseFans(states, args.Limit)
 		}
 	}
 	return func() (fmt.Stringer, error) {
-		cachedPaths := dwmbar.FindAllMatches(pattern)
-		return getFans(cachedPaths, args.Limit)
+		paths := findPaths(args.Limit)
+		states := make([]string, len(paths))
+		for i := range paths {
+			states[i] = dwmbar.ReadFile(paths[i])
+		}
+		return parseFans(states, args.Limit)
 	}
 }
 
-func getFans(fanPaths []string, limitConfig uint16) (fans, error) {
-	limit := int(limitConfig)
-	if limit <= 0 {
-		limit = len(fanPaths)
+func findPaths(limit uint16) []string {
+	paths := dwmbar.FindAllMatches(pattern)
+	if limit > 0 && len(paths) > int(limit) {
+		return paths[:limit]
 	}
-	rpms := make([]uint32, limit)
-	for i, fanFile := range fanPaths {
-		if i >= limit {
-			break
-		}
-		state := dwmbar.ReadFile(fanFile)
+	return paths
+}
+
+// parseFans parses what was read from each fan. There must be at most limit states, if it's not 0
+func parseFans(states []string, limit uint16) (fans, error) {
+	rpms := make([]uint32, max(len(states), int(limit)))
+	for i, state := range states {
 		if state == "" {
 			continue
 		}

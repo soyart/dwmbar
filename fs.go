@@ -80,7 +80,7 @@ func (r *FileReader) Read() (string, error) {
 		err = fmt.Errorf("read %s: file has %d bytes or more", r.path, len(buf))
 	}
 	if err != io.EOF {
-		r.closeFile()
+		r.closeFileNoMutex()
 		return "", err
 	}
 	return strings.TrimSpace(string(buf[:n])), nil
@@ -90,11 +90,11 @@ func (r *FileReader) close() {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.closed = true
-	r.closeFile()
+	r.closeFileNoMutex()
 }
 
-// closeFile must be called with r.mu held
-func (r *FileReader) closeFile() {
+// closeFileNoMutex must be called with r.mu held
+func (r *FileReader) closeFileNoMutex() {
 	if r.file != nil {
 		r.file.Close()
 		r.file = nil

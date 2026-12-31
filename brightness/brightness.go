@@ -1,6 +1,8 @@
 package brightness
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"path/filepath"
 	"strconv"
@@ -21,29 +23,43 @@ func (b brightness) String() string {
 	return fmt.Sprintf("bright: %.0f%%", float64(b.value)/float64(b.max)*100.0)
 }
 
-func NewGetter(args Args) dwmbar.Getter {
+// NewGetter returns a getter for the first backlight.
+// If args.Cache is true, it keeps the backlight's files open until ctx is done.
+func NewGetter(ctx context.Context, args Args) dwmbar.Getter {
 	const pattern = "/sys/class/backlight/*"
 	if args.Cache {
 		path := dwmbar.FindFirstMatch(pattern)
+		if path == "" {
+			return getterNoPath
+		}
+		valueFile := dwmbar.NewFileReader(ctx, filepath.Join(path, "brightness"))
+		maxFile := dwmbar.NewFileReader(ctx, filepath.Join(path, "max_brightness"))
 		return func() (fmt.Stringer, error) {
-			return getBrightness(path)
+			valueState, _ := valueFile.Read() // parseBrightness reports empty states
+			maxState, _ := maxFile.Read()
+			return parseBrightness(valueState, maxState)
 		}
 	}
 	return func() (fmt.Stringer, error) {
 		path := dwmbar.FindFirstMatch(pattern)
-		return getBrightness(path)
+		if path == "" {
+			return getterNoPath()
+		}
+		return parseBrightness(
+			dwmbar.ReadFile(filepath.Join(path, "brightness")),
+			dwmbar.ReadFile(filepath.Join(path, "max_brightness")),
+		)
 	}
 }
 
-func getBrightness(path string) (brightness, error) {
-	if path == "" {
-		return brightness{}, fmt.Errorf("empty brightness path")
-	}
-	valueState := dwmbar.ReadFile(filepath.Join(path, "brightness"))
+func getterNoPath() (fmt.Stringer, error) {
+	return brightness{}, errors.New("empty brightness path")
+}
+
+func parseBrightness(valueState, maxState string) (brightness, error) {
 	if valueState == "" {
 		return brightness{}, fmt.Errorf("valueState is empty")
 	}
-	maxState := dwmbar.ReadFile(filepath.Join(path, "max_brightness"))
 	if maxState == "" {
 		return brightness{}, fmt.Errorf("maxState is empty")
 	}

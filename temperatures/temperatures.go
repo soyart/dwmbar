@@ -13,6 +13,8 @@ import (
 const (
 	PatternAMD   = "/sys/bus/pci/drivers/k10temp/*/hwmon/hwmon*/temp*_input"
 	PatternIntel = "/sys/bus/platform/drivers/coretemp/*/hwmon/hwmon*/temp*_input"
+	PatternNVMe  = "/sys/class/nvme/nvme*/hwmon*/temp*_input"
+	PatternAll   = "/sys/class/hwmon/hwmon*/temp*_input" // Every sensor, including the ones above
 )
 
 type temperature struct {
