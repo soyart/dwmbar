@@ -1,9 +1,11 @@
 package temperatures_test
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"testing"
+	"testing/synctest"
 
 	"dwmbar/temperatures"
 )
@@ -44,7 +46,7 @@ func TestGetterPatterns(t *testing.T) {
 	for _, tc := range tests {
 		for _, cache := range []bool{false, true} {
 			t.Run(tc.name, func(t *testing.T) {
-				v, err := temperatures.NewGetter(temperatures.Args{
+				v, err := temperatures.NewGetter(t.Context(), temperatures.Args{
 					Cache:    cache,
 					Merge:    tc.merge,
 					Patterns: tc.patterns,
@@ -64,4 +66,39 @@ func TestGetterPatterns(t *testing.T) {
 			})
 		}
 	}
+}
+
+func TestGetterCache(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "temp1_input")
+	write := func(text string) {
+		if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("40000\n")
+
+	synctest.Test(t, func(t *testing.T) {
+		ctx, cancel := context.WithCancel(t.Context())
+		get := temperatures.NewGetter(ctx, temperatures.Args{Cache: true, Patterns: []string{path}})
+		expect := func(expected string) {
+			t.Helper()
+			v, err := get()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if v.String() != expected {
+				t.Errorf("got '%s', expected '%s'", v, expected)
+			}
+		}
+
+		expect("temps: cpus[0]:40")
+		write("50000\n")
+		expect("temps: cpus[0]:50")
+
+		cancel()
+		synctest.Wait()
+		if v, err := get(); err == nil {
+			t.Errorf("expected error after ctx is done, got '%s'", v)
+		}
+	})
 }

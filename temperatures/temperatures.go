@@ -2,6 +2,7 @@ package temperatures
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"strconv"
@@ -11,7 +12,7 @@ import (
 
 const (
 	PatternAMD   = "/sys/bus/pci/drivers/k10temp/*/hwmon/hwmon*/temp*_input"
-	PatternIntel = "/sys/bus/pci/drivers/k10temp/*/hwmon/hwmon*/temp*_input"
+	PatternIntel = "/sys/bus/platform/drivers/coretemp/*/hwmon/hwmon*/temp*_input"
 )
 
 type temperature struct {
@@ -54,19 +55,35 @@ func (f temperature) String() string {
 	return s.String()
 }
 
-func NewGetter(args Args) dwmbar.Getter {
+// NewGetter returns a getter for args.Patterns.
+// If args.Cache is true, it keeps the sensor files open until ctx is done.
+func NewGetter(ctx context.Context, args Args) dwmbar.Getter {
 	patterns := args.Patterns
 	if len(patterns) == 0 {
 		patterns = PatternsCPU()
 	}
 	if args.Cache {
 		paths := findPaths(patterns)
+		files := make([]*dwmbar.FileReader, len(paths))
+		for i := range paths {
+			files[i] = dwmbar.NewFileReader(ctx, paths[i])
+		}
 		return func() (fmt.Stringer, error) {
-			return getTemperatures(paths, args.Merge)
+			states := make([]string, len(files))
+			for i := range files {
+				states[i], _ = files[i].Read() // Unreadable sensors are skipped
+			}
+			return parseTemperatures(states, args.Merge)
 		}
 	}
+
 	return func() (fmt.Stringer, error) {
-		return getTemperatures(findPaths(patterns), args.Merge)
+		paths := findPaths(patterns)
+		states := make([]string, len(paths))
+		for i := range paths {
+			states[i] = dwmbar.ReadFile(paths[i])
+		}
+		return parseTemperatures(states, args.Merge)
 	}
 }
 
@@ -78,13 +95,10 @@ func findPaths(patterns []string) []string {
 	return paths
 }
 
-func getTemperatures(paths []string, merge bool) (temperature, error) {
-	if len(paths) == 0 {
-		return temperature{}, errors.New("null")
-	}
-	temps := make([]int, 0, len(paths))
-	for _, tempFile := range paths {
-		state := dwmbar.ReadFile(tempFile)
+// parseTemperatures parses what was read from each sensor, skipping empty ones
+func parseTemperatures(states []string, merge bool) (temperature, error) {
+	temps := make([]int, 0, len(states))
+	for _, state := range states {
 		if state == "" {
 			continue
 		}
@@ -96,7 +110,7 @@ func getTemperatures(paths []string, merge bool) (temperature, error) {
 			temps = append(temps, millidegrees/1000)
 		}
 	}
-	// Sensors can exist but be unreadable, e.g. when their device is off
+	// No sensors, or none is readable, e.g. when their device is off
 	if len(temps) == 0 {
 		return temperature{}, errors.New("null")
 	}

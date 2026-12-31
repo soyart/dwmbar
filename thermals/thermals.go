@@ -3,6 +3,7 @@
 package thermals
 
 import (
+	"context"
 	"time"
 
 	"dwmbar"
@@ -23,10 +24,13 @@ type Args struct {
 }
 
 func New(interval time.Duration, arg Args, argTemps temperatures.Args, argFans fans.Args) engine.Provider {
-	return engine.Poll(interval, NewGetter(arg, argTemps, argFans))
+	return func(ctx context.Context, emit engine.Emit) {
+		engine.Poll(interval, NewGetter(ctx, arg, argTemps, argFans))(ctx, emit)
+	}
 }
 
-func NewGetter(arg Args, argTemps temperatures.Args, argFans fans.Args) dwmbar.Getter {
+// NewGetter returns a merged getter, which may keep sensor files open until ctx is done
+func NewGetter(ctx context.Context, arg Args, argTemps temperatures.Args, argFans fans.Args) dwmbar.Getter {
 	if arg.Ordering == OrderingTempsLast {
 		return dwmbar.MergeGettersConcurrent(" ",
 			dwmbar.GetterKind{
@@ -35,7 +39,7 @@ func NewGetter(arg Args, argTemps temperatures.Args, argFans fans.Args) dwmbar.G
 			},
 			dwmbar.GetterKind{
 				Kind:   dwmbar.KindTemperatures,
-				Getter: temperatures.NewGetter(argTemps),
+				Getter: temperatures.NewGetter(ctx, argTemps),
 			},
 		)
 	}
@@ -43,7 +47,7 @@ func NewGetter(arg Args, argTemps temperatures.Args, argFans fans.Args) dwmbar.G
 	return dwmbar.MergeGettersConcurrent(" ",
 		dwmbar.GetterKind{
 			Kind:   dwmbar.KindTemperatures,
-			Getter: temperatures.NewGetter(argTemps),
+			Getter: temperatures.NewGetter(ctx, argTemps),
 		},
 		dwmbar.GetterKind{
 			Kind:   dwmbar.KindFans,
