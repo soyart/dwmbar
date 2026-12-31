@@ -12,8 +12,7 @@ import (
 const DefaultPath = "/sys/class/hwmon/hwmon*/fan*_input"
 
 type fans struct {
-	rpms  []uint32 // rpms stores RPMs of <limit> fans
-	limit uint16   // limit defines max number of fans to show on the status bar
+	rpms []uint32 // rpms stores RPMs of <limit> fans
 }
 
 type Args struct {
@@ -72,8 +71,11 @@ func findPaths(pattern string, limit uint16) []string {
 
 // parseFans parses what was read from each fan. There must be at most limit states, if it's not 0
 func parseFans(states []string, limit uint16) (fans, error) {
-	rpms := make([]uint32, max(len(states), int(limit)))
+	rpms := make([]uint32, min(len(states), int(limit)))
 	for i, state := range states {
+		if uint16(i) == limit {
+			break
+		}
 		if state == "" {
 			continue
 		}
