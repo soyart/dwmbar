@@ -185,6 +185,7 @@ func printLongHelp(w io.Writer) {
 				Interval: config.Duration(time.Second * 10),
 				Settings: battery.Args{
 					Cache: true,
+					Path:  battery.DefaultPath,
 				},
 			},
 		},
@@ -200,6 +201,7 @@ func printLongHelp(w io.Writer) {
 				Interval: config.Duration(time.Millisecond * 500),
 				Settings: brightness.Args{
 					Cache: true,
+					Path:  brightness.DefaultPath,
 				},
 			},
 		},
@@ -241,6 +243,7 @@ func printLongHelp(w io.Writer) {
 				Interval: config.Duration(time.Millisecond * 500),
 				Settings: fans.Args{
 					Cache: true,
+					Path:  fans.DefaultPath,
 				},
 			},
 		},

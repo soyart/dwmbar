@@ -40,12 +40,12 @@ func NewGetter(ctx context.Context, args Args) dwmbar.Getter {
 		if path == "" {
 			return getterNoPath
 		}
-		capacityFile := dwmbar.NewFileOpenReader(ctx, filepath.Join(path, "capacity"))
-		statusFile := dwmbar.NewFileOpenReader(ctx, filepath.Join(path, "status"))
+		capacity := dwmbar.NewFileOpenReader(ctx, filepath.Join(path, "capacity"))
+		status := dwmbar.NewFileOpenReader(ctx, filepath.Join(path, "status"))
 		return func() (fmt.Stringer, error) {
-			capacityState, _ := capacityFile.Read() // parseBattery reports empty capacity
-			statusState, _ := statusFile.Read()     // Empty status is shown as unknown
-			return parseBattery(capacityState, statusState)
+			stateCapa, _ := capacity.Read()
+			stateStatus, _ := status.Read()
+			return parseBattery(stateCapa, stateStatus)
 		}
 	}
 	return func() (fmt.Stringer, error) {
@@ -64,13 +64,13 @@ func getterNoPath() (fmt.Stringer, error) {
 	return battery{}, errors.New("empty battery path")
 }
 
-func parseBattery(capacityState, statusState string) (battery, error) {
-	percent, err := strconv.ParseInt(capacityState, 10, 32)
+func parseBattery(capacity, status string) (battery, error) {
+	percent, err := strconv.ParseInt(capacity, 10, 32)
 	if err != nil {
 		return battery{}, err
 	}
 	return battery{
 		percentage: uint(percent),
-		status:     strings.ToLower(statusState),
+		status:     strings.ToLower(status),
 	}, nil
 }
