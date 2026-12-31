@@ -11,6 +11,7 @@ import (
 	"dwmbar/engine/v1"
 	"dwmbar/fans"
 	"dwmbar/temperatures"
+	"dwmbar/thermals"
 	"dwmbar/volume"
 	"dwmbar/wifi"
 )
@@ -74,6 +75,14 @@ func run(c config.Config) {
 				updates,
 				temperatures.NewGetter(c.Temperatures.Settings),
 				c.Temperatures.IntervalDuration(),
+			)
+
+		case dwmbar.KindThermals:
+			go engine.Poll(
+				k,
+				updates,
+				thermals.NewGetter(c.Thermals.Settings, c.Temperatures.Settings, c.Fans.Settings),
+				c.Thermals.IntervalDuration(),
 			)
 
 		case dwmbar.KindWifi:

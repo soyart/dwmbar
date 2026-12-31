@@ -22,14 +22,13 @@ type Args struct {
 	Ordering Ordering `json:"ordering"`
 }
 
-func New(
-	interval time.Duration,
-	arg Args,
-	argTemps temperatures.Args,
-	argFans fans.Args,
-) engine.Provider {
+func New(interval time.Duration, arg Args, argTemps temperatures.Args, argFans fans.Args) engine.Provider {
+	return engine.Poll(interval, NewGetter(arg, argTemps, argFans))
+}
+
+func NewGetter(arg Args, argTemps temperatures.Args, argFans fans.Args) dwmbar.Getter {
 	if arg.Ordering == OrderingTempsLast {
-		return engine.Poll(interval, dwmbar.MergeGettersConcurrent(" ",
+		return dwmbar.MergeGettersConcurrent(" ",
 			dwmbar.GetterKind{
 				Kind:   dwmbar.KindFans,
 				Getter: fans.NewGetter(argFans),
@@ -38,10 +37,10 @@ func New(
 				Kind:   dwmbar.KindTemperatures,
 				Getter: temperatures.NewGetter(argTemps),
 			},
-		))
+		)
 	}
-	// Default ordering
-	return engine.Poll(interval, dwmbar.MergeGettersConcurrent(" ",
+	// Default = temps first
+	return dwmbar.MergeGettersConcurrent(" ",
 		dwmbar.GetterKind{
 			Kind:   dwmbar.KindTemperatures,
 			Getter: temperatures.NewGetter(argTemps),
@@ -50,5 +49,5 @@ func New(
 			Kind:   dwmbar.KindFans,
 			Getter: fans.NewGetter(argFans),
 		},
-	))
+	)
 }
