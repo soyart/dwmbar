@@ -18,7 +18,7 @@ func writeFile(t *testing.T, path, text string) {
 	}
 }
 
-func expectRead(t *testing.T, r *FileReader, expected string) {
+func expectRead(t *testing.T, r *FileOpenReader, expected string) {
 	t.Helper()
 	actual, err := r.Read()
 	if err != nil {
@@ -32,7 +32,7 @@ func expectRead(t *testing.T, r *FileReader, expected string) {
 func TestFileReaderRereadsSameFile(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "value")
 	writeFile(t, path, "47125\n")
-	r := NewFileReader(t.Context(), path)
+	r := NewFileOpenReader(t.Context(), path)
 
 	expectRead(t, r, "47125")
 	file := r.file
@@ -47,7 +47,7 @@ func TestFileReaderRereadsSameFile(t *testing.T) {
 
 func TestFileReaderRecovers(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "value")
-	r := NewFileReader(t.Context(), path)
+	r := NewFileOpenReader(t.Context(), path)
 
 	if _, err := r.Read(); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("got error '%v', expected not exist", err)
@@ -64,7 +64,7 @@ func TestFileReaderRecovers(t *testing.T) {
 
 func TestFileReaderSizeLimit(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "value")
-	r := NewFileReader(t.Context(), path)
+	r := NewFileOpenReader(t.Context(), path)
 
 	longest := strings.Repeat("x", fileReaderBufSize-1)
 	writeFile(t, path, longest)
@@ -82,7 +82,7 @@ func TestFileReaderClosesWithContext(t *testing.T) {
 
 	synctest.Test(t, func(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())
-		r := NewFileReader(ctx, path)
+		r := NewFileOpenReader(ctx, path)
 		expectRead(t, r, "1")
 		file := r.file
 
@@ -106,7 +106,7 @@ func TestFileReaderConcurrent(t *testing.T) {
 	writeFile(t, path, "1\n")
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
-	r := NewFileReader(ctx, path)
+	r := NewFileOpenReader(ctx, path)
 
 	var wg sync.WaitGroup
 	for i := range 8 {

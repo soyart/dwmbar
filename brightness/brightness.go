@@ -32,8 +32,8 @@ func NewGetter(ctx context.Context, args Args) dwmbar.Getter {
 		if path == "" {
 			return getterNoPath
 		}
-		valueFile := dwmbar.NewFileReader(ctx, filepath.Join(path, "brightness"))
-		maxFile := dwmbar.NewFileReader(ctx, filepath.Join(path, "max_brightness"))
+		valueFile := dwmbar.NewFileOpenReader(ctx, filepath.Join(path, "brightness"))
+		maxFile := dwmbar.NewFileOpenReader(ctx, filepath.Join(path, "max_brightness"))
 		return func() (fmt.Stringer, error) {
 			valueState, _ := valueFile.Read() // parseBrightness reports empty states
 			maxState, _ := maxFile.Read()

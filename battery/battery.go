@@ -35,8 +35,8 @@ func NewGetter(ctx context.Context, args Args) dwmbar.Getter {
 		if path == "" {
 			return getterNoPath
 		}
-		capacityFile := dwmbar.NewFileReader(ctx, filepath.Join(path, "capacity"))
-		statusFile := dwmbar.NewFileReader(ctx, filepath.Join(path, "status"))
+		capacityFile := dwmbar.NewFileOpenReader(ctx, filepath.Join(path, "capacity"))
+		statusFile := dwmbar.NewFileOpenReader(ctx, filepath.Join(path, "status"))
 		return func() (fmt.Stringer, error) {
 			capacityState, _ := capacityFile.Read() // parseBattery reports empty capacity
 			statusState, _ := statusFile.Read()     // Empty status is shown as unknown

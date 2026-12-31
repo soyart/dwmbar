@@ -36,10 +36,10 @@ func FindAllMatches(pattern string) []string {
 
 const fileReaderBufSize = 128
 
-// FileReader opens a file, and keeps reading from it at offset=0.
-// [FileReader.Read] behavior is like [ReadFile]: spaces are trimmed.
+// FileOpenReader opens a file, and keeps reading from it at offset=0.
+// [FileOpenReader.Read] behavior is like [ReadFile]: spaces are trimmed.
 // It does have its own lifecycle, at the end of which file is closed.
-type FileReader struct {
+type FileOpenReader struct {
 	path string
 
 	mu     sync.Mutex
@@ -47,9 +47,9 @@ type FileReader struct {
 	closed bool
 }
 
-// NewFileReader returns a new [FileReader] that lives as long as ctx does.
-func NewFileReader(ctx context.Context, path string) *FileReader {
-	r := &FileReader{path: path}
+// NewFileOpenReader returns a new [FileOpenReader] that lives as long as ctx does.
+func NewFileOpenReader(ctx context.Context, path string) *FileOpenReader {
+	r := &FileOpenReader{path: path}
 	context.AfterFunc(ctx, func() {
 		r.mu.Lock()
 		defer r.mu.Unlock()
@@ -64,7 +64,7 @@ func NewFileReader(ctx context.Context, path string) *FileReader {
 //
 // If it fails, the next Read reopens the file, so it recovers when the file comes back.
 // After the reader is closed, Read returns [os.ErrClosed].
-func (r *FileReader) Read() (string, error) {
+func (r *FileOpenReader) Read() (string, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
@@ -96,7 +96,7 @@ func (r *FileReader) Read() (string, error) {
 }
 
 // closeFileNoMutex must be called with r.mu held
-func (r *FileReader) closeFileNoMutex() {
+func (r *FileOpenReader) closeFileNoMutex() {
 	if r.file != nil {
 		r.file.Close()
 		r.file = nil

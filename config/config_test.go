@@ -38,7 +38,7 @@ func TestDurationUnmarshalJSON(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			var d duration
+			var d Duration
 			err := json.Unmarshal([]byte(tt.input), &d)
 
 			if tt.wantErr {
@@ -62,7 +62,7 @@ func TestDurationUnmarshalJSON(t *testing.T) {
 
 func TestDurationMarshalJSON(t *testing.T) {
 	tests := []struct {
-		dur                duration
+		dur                Duration
 		expectedString     string
 		expectedMarshalErr bool
 	}{
@@ -79,11 +79,11 @@ func TestDurationMarshalJSON(t *testing.T) {
 			expectedString: "10s",
 		},
 		{
-			dur:            duration(time.Second * 10),
+			dur:            Duration(time.Second * 10),
 			expectedString: "10s",
 		},
 		{
-			dur:            duration(time.Second * 60),
+			dur:            Duration(time.Second * 60),
 			expectedString: "1m",
 		},
 		{
@@ -95,15 +95,15 @@ func TestDurationMarshalJSON(t *testing.T) {
 			expectedString: "1d",
 		},
 		{
-			dur:            duration(time.Minute * 60 * 24),
+			dur:            Duration(time.Minute * 60 * 24),
 			expectedString: "1d",
 		},
 		{
-			dur:            duration(time.Nanosecond * 5),
+			dur:            Duration(time.Nanosecond * 5),
 			expectedString: "5ns",
 		},
 		{
-			dur:            duration(time.Millisecond * 200),
+			dur:            Duration(time.Millisecond * 200),
 			expectedString: "200ms",
 		},
 	}
@@ -121,7 +121,7 @@ func TestDurationMarshalJSON(t *testing.T) {
 			if err != nil {
 				t.Errorf("unexpected marshal error for case %d, got '%v' from '%s'", i, err, j)
 			}
-			var d duration
+			var d Duration
 			err = json.Unmarshal(j, &d)
 			if err != nil {
 				t.Errorf("unexpected unmarshal error for case %d, got '%v' from '%s'", i, err, j)
@@ -135,7 +135,7 @@ func TestDurationMarshalJSON(t *testing.T) {
 
 func TestDurationInStruct(t *testing.T) {
 	type testConfig struct {
-		Interval duration `json:"interval"`
+		Interval Duration `json:"interval"`
 	}
 
 	tests := []struct {

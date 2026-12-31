@@ -66,9 +66,9 @@ func NewGetter(ctx context.Context, args Args) dwmbar.Getter {
 	}
 	if args.Cache {
 		paths := findPaths(patterns)
-		files := make([]*dwmbar.FileReader, len(paths))
+		files := make([]*dwmbar.FileOpenReader, len(paths))
 		for i := range paths {
-			files[i] = dwmbar.NewFileReader(ctx, paths[i])
+			files[i] = dwmbar.NewFileOpenReader(ctx, paths[i])
 		}
 		return func() (fmt.Stringer, error) {
 			states := make([]string, len(files))
