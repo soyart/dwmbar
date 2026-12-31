@@ -12,6 +12,44 @@ import (
 	"dwmbar/engine/v2"
 )
 
+func mockGetter() (fmt.Stringer, error) {
+	time.Sleep(time.Millisecond * 100)
+	return fakeFans{}, nil
+}
+
+func BenchmarkMergeGetters(b *testing.B) {
+	b.Run("MergeGetters", func(b *testing.B) {
+		benchmarkGetter(b, dwmbar.MergeGetters("|",
+			dwmbar.GetterKind{
+				Kind:   0,
+				Getter: mockGetter,
+			},
+			dwmbar.GetterKind{
+				Kind:   1,
+				Getter: mockGetter,
+			},
+		))
+	})
+	b.Run("MergeGettersConcurrent", func(b *testing.B) {
+		benchmarkGetter(b, dwmbar.MergeGettersConcurrent("|",
+			dwmbar.GetterKind{
+				Kind:   0,
+				Getter: mockGetter,
+			},
+			dwmbar.GetterKind{
+				Kind:   1,
+				Getter: mockGetter,
+			},
+		))
+	})
+}
+
+func benchmarkGetter(b *testing.B, mg func() (fmt.Stringer, error)) {
+	for b.Loop() {
+		mg()
+	}
+}
+
 type fakeFans struct {
 	value [2]int
 }
