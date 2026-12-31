@@ -102,9 +102,8 @@ func Default() Config {
 		Temperatures: WithInterval[temperatures.Args]{
 			Interval: duration(time.Second * 5),
 			Settings: temperatures.Args{
-				Cache:    true,
-				Merge:    true,
-				Patterns: temperatures.PatternsCPU(),
+				Cache: true,
+				Merge: true,
 			},
 		},
 		Battery: WithInterval[battery.Args]{
