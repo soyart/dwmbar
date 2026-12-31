@@ -26,11 +26,11 @@ func BenchmarkThermals(b *testing.B) {
 	c := config.Default()
 	temps := dwmbar.GetterKind{
 		Kind:   dwmbar.KindTemperatures,
-		Getter: temperatures.NewGetter(c.Temperatures.Settings),
+		Getter: temperatures.NewGetter(b.Context(), c.Temperatures.Settings),
 	}
 	rpms := dwmbar.GetterKind{
 		Kind:   dwmbar.KindFans,
-		Getter: fans.NewGetter(c.Fans.Settings),
+		Getter: fans.NewGetter(b.Context(), c.Fans.Settings),
 	}
 	// The merged getters keep errors in their fields, so check for errors here:
 	// a getter that fails early would look fast.

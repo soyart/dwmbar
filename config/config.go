@@ -27,7 +27,7 @@ const (
 
 type Config struct {
 	Title        string                          `json:"title"`
-	AutoReload   duration                        `json:"auto_reload"`
+	AutoReload   Duration                        `json:"auto_reload"`
 	Fields       []string                        `json:"fields"`
 	Clock        WithInterval[clock.Args]        `json:"clock"`
 	Volume       WithInterval[volume.Args]       `json:"volume"`
@@ -74,58 +74,58 @@ func NewFromJSON(j []byte) Config {
 func Default() Config {
 	return Config{
 		Title:      usernameAtHost(),
-		AutoReload: duration(time.Second * 15),
+		AutoReload: Duration(time.Second * 15),
 		Fields: func() []string {
 			all := dwmbar.KindsDefault()
 			return dwmbar.KindStrings(all[:])
 		}(),
 		Clock: WithInterval[clock.Args]{
-			Interval: duration(time.Millisecond * 400),
+			Interval: Duration(time.Millisecond * 400),
 			Settings: clock.Args{
 				// https://go.dev/src/time/format.go
 				Layout: clock.LayoutDefault,
 			},
 		},
 		Volume: WithInterval[volume.Args]{
-			Interval: duration(time.Second),
+			Interval: Duration(time.Second),
 			Settings: volume.Args{
 				Backend: volume.BackendPipewireSocket,
 			},
 		},
 		Fans: WithInterval[fans.Args]{
-			Interval: duration(time.Second),
+			Interval: Duration(time.Second),
 			Settings: fans.Args{
 				Cache: true,
 				Limit: 2,
 			},
 		},
 		Temperatures: WithInterval[temperatures.Args]{
-			Interval: duration(time.Second * 5),
+			Interval: Duration(time.Second * 5),
 			Settings: temperatures.Args{
 				Cache: true,
 				Merge: true,
 			},
 		},
 		Battery: WithInterval[battery.Args]{
-			Interval: duration(time.Second * 5),
+			Interval: Duration(time.Second * 5),
 			Settings: battery.Args{
 				Cache: true,
 			},
 		},
 		Brightness: WithInterval[brightness.Args]{
-			Interval: duration(time.Millisecond * 500),
+			Interval: Duration(time.Millisecond * 500),
 			Settings: brightness.Args{
 				Cache: true,
 			},
 		},
 		Wifi: WithInterval[wifi.Args]{
-			Interval: duration(time.Second * 10), // Heartbeat interval for signal fallback
+			Interval: Duration(time.Second * 10), // Heartbeat interval for signal fallback
 			Settings: wifi.Args{
 				Backend: wifi.BackendAuto,
 			},
 		},
 		Thermals: &WithInterval[thermals.Args]{
-			Interval: duration(time.Second * 3),
+			Interval: Duration(time.Second * 3),
 			Settings: thermals.Args{
 				Ordering: thermals.OrderingTempsFirst,
 			},
@@ -210,7 +210,7 @@ func (c Config) provider(k dwmbar.Kind) engine.Provider {
 }
 
 type WithInterval[T any] struct {
-	Interval duration `json:"interval"`
+	Interval Duration `json:"interval"`
 	Settings T        `json:"settings"`
 }
 
@@ -218,24 +218,23 @@ func (w WithInterval[T]) IntervalDuration() time.Duration {
 	return w.Interval.Duration()
 }
 
-// duration wraps time.duration with flexible JSON unmarshaling.
-// Accepts: "1s", "500ms", "5m" (Go duration strings) or numbers (seconds).
-type duration time.Duration
+// Duration wraps time.Duration with flexible JSON unmarshaling.
+// Accepts: "1s", "500ms", "5m" (Go Duration strings) or numbers (seconds).
+type Duration time.Duration
 
-func (d duration) Duration() time.Duration {
+func (d Duration) Duration() time.Duration {
 	return time.Duration(d)
 }
 
-// Marshal into strings like "1s", "1d"
-func (d duration) MarshalJSON() ([]byte, error) {
+// MarshalJSON marshals d into strings like "1s", "1d"
+func (d Duration) MarshalJSON() ([]byte, error) {
 	if d < 0 {
 		return nil, fmt.Errorf("negative duration %v", d.Duration())
 	}
 	return fmt.Appendf(nil, "\"%s\"", d.Duration().String()), nil
 }
 
-// Parse
-func (d *duration) UnmarshalJSON(b []byte) error {
+func (d *Duration) UnmarshalJSON(b []byte) error {
 	var v any
 	if err := json.Unmarshal(b, &v); err != nil {
 		return err
@@ -246,10 +245,10 @@ func (d *duration) UnmarshalJSON(b []byte) error {
 		if err != nil {
 			return err
 		}
-		*d = duration(dur)
+		*d = Duration(dur)
 	case float64:
 		// Interpret as seconds
-		*d = duration(time.Duration(value * float64(time.Second)))
+		*d = Duration(time.Duration(value * float64(time.Second)))
 	default:
 		return fmt.Errorf("invalid duration type: %T", v)
 	}

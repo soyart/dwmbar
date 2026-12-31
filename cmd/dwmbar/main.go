@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"os"
 
 	"dwmbar"
@@ -49,7 +50,7 @@ func run(c config.Config) {
 			go engine.Poll(
 				k,
 				updates,
-				fans.NewGetter(c.Fans.Settings),
+				fans.NewGetter(context.Background(), c.Fans.Settings),
 				c.Fans.IntervalDuration(),
 			)
 
@@ -57,7 +58,7 @@ func run(c config.Config) {
 			go engine.Poll(
 				k,
 				updates,
-				battery.NewGetter(c.Battery.Settings),
+				battery.NewGetter(context.Background(), c.Battery.Settings),
 				c.Battery.IntervalDuration(),
 			)
 
@@ -65,7 +66,7 @@ func run(c config.Config) {
 			go engine.Poll(
 				k,
 				updates,
-				brightness.NewGetter(c.Brightness.Settings),
+				brightness.NewGetter(context.Background(), c.Brightness.Settings),
 				c.Brightness.IntervalDuration(),
 			)
 
@@ -73,7 +74,7 @@ func run(c config.Config) {
 			go engine.Poll(
 				k,
 				updates,
-				temperatures.NewGetter(c.Temperatures.Settings),
+				temperatures.NewGetter(context.Background(), c.Temperatures.Settings),
 				c.Temperatures.IntervalDuration(),
 			)
 
@@ -81,7 +82,7 @@ func run(c config.Config) {
 			go engine.Poll(
 				k,
 				updates,
-				thermals.NewGetter(c.Thermals.Settings, c.Temperatures.Settings, c.Fans.Settings),
+				thermals.NewGetter(context.Background(), c.Thermals.Settings, c.Temperatures.Settings, c.Fans.Settings),
 				c.Thermals.IntervalDuration(),
 			)
 

@@ -1,9 +1,9 @@
+// Package dwmbar defines high-level building blocks of the status bar,
+// revolving around [fmt.Stringer] values
 package dwmbar
 
 import (
 	"fmt"
-	"os"
-	"path/filepath"
 	"strings"
 	"sync"
 )
@@ -172,30 +172,6 @@ func MergeGettersConcurrent(delim string, getters ...GetterKind) Getter {
 		wg.Wait()
 		return Merge{Delim: delim, Fields: fields}, nil
 	}
-}
-
-func ReadFile(path string) string {
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return ""
-	}
-	return strings.TrimSpace(string(data))
-}
-
-func FindFirstMatch(pattern string) string {
-	matches, err := filepath.Glob(pattern)
-	if err != nil || len(matches) == 0 {
-		return ""
-	}
-	return matches[0]
-}
-
-func FindAllMatches(pattern string) []string {
-	matches, err := filepath.Glob(pattern)
-	if err != nil {
-		return nil
-	}
-	return matches
 }
 
 func KindsFromStrings(names []string) []Kind {

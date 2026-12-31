@@ -1,4 +1,4 @@
-package config
+package main
 
 import (
 	"bytes"
@@ -12,6 +12,7 @@ import (
 	"dwmbar/battery"
 	"dwmbar/brightness"
 	"dwmbar/clock"
+	"dwmbar/config"
 	"dwmbar/fans"
 	"dwmbar/temperatures"
 	"dwmbar/thermals"
@@ -97,15 +98,15 @@ func printAny(s any) string {
 	panic("unexpected backend format")
 }
 
-func PrintLongHelp(w io.Writer) {
+func printFieldHelps(w io.Writer) {
 	for _, kh := range []fieldHelp{
 		{
 			kind:     dwmbar.KindClock.String(),
 			provider: providerPoller,
 			info:     "Go wall clock, supporting Go \"time\" package formatting",
 			backends: "Go `time.Now().Format(config.Layout)`",
-			exampleConf: WithInterval[clock.Args]{
-				Interval: duration(time.Millisecond * 250),
+			exampleConf: config.WithInterval[clock.Args]{
+				Interval: config.Duration(time.Millisecond * 250),
 				Settings: clock.Args{
 					Layout: time.DateTime,
 				},
@@ -116,13 +117,14 @@ func PrintLongHelp(w io.Writer) {
 			provider: providerPoller,
 			info: []string{
 				"Battery percentage",
-				"If cached is true, sysfs path is saved on startup and will be used until the end of lifecycle",
+				"If cache is true, sysfs files are found on startup and kept open until the end of lifecycle",
 			},
 			backends: "[poll] sysfs",
-			exampleConf: WithInterval[battery.Args]{
-				Interval: duration(time.Second * 10),
+			exampleConf: config.WithInterval[battery.Args]{
+				Interval: config.Duration(time.Second * 10),
 				Settings: battery.Args{
 					Cache: true,
+					Path:  battery.DefaultPath,
 				},
 			},
 		},
@@ -131,13 +133,14 @@ func PrintLongHelp(w io.Writer) {
 			provider: providerPoller,
 			info: []string{
 				"Screen brightness percentage",
-				"If cached is true, sysfs path is saved on startup and will be used until the end of lifecycle",
+				"If cache is true, sysfs files are found on startup and kept open until the end of lifecycle",
 			},
 			backends: "[poll] sysfs",
-			exampleConf: WithInterval[brightness.Args]{
-				Interval: duration(time.Millisecond * 500),
+			exampleConf: config.WithInterval[brightness.Args]{
+				Interval: config.Duration(time.Millisecond * 500),
 				Settings: brightness.Args{
 					Cache: true,
+					Path:  brightness.DefaultPath,
 				},
 			},
 		},
@@ -145,17 +148,23 @@ func PrintLongHelp(w io.Writer) {
 			kind:     dwmbar.KindTemperatures.String(),
 			provider: providerPoller,
 			info: []string{
-				"CPU temperature(s) in degree celsius",
-				"If cached is true, sysfs path is saved on startup and will be used until the end of lifecycle",
-				"Supports merging (averaging) values from multiple cores",
+				"Temperature(s) in degree celsius, CPU only by default",
+				"If cache is true, sysfs files are found on startup and kept open until the end of lifecycle",
+				"Supports merging (averaging) values from multiple sensors",
+				"Config `patterns` is a list of globs of sensor files to read. If empty, only CPU sensors are read",
+				"AMD CPU: " + temperatures.PatternAMD,
+				"Intel CPU: " + temperatures.PatternIntel,
+				"NVMe disks: " + temperatures.PatternNVMe,
+				"All sensors, some of which are slow to read: " + temperatures.PatternAll,
 				"Temperatures can also be shown in `thermals`",
 			},
 			backends: "[poll] sysfs",
-			exampleConf: WithInterval[temperatures.Args]{
-				Interval: duration(time.Millisecond * 500),
+			exampleConf: config.WithInterval[temperatures.Args]{
+				Interval: config.Duration(time.Second * 5),
 				Settings: temperatures.Args{
-					Cache: true,
-					Merge: false,
+					Cache:    true,
+					Merge:    false,
+					Patterns: append(temperatures.PatternsCPU(), temperatures.PatternNVMe),
 				},
 			},
 		},
@@ -164,15 +173,16 @@ func PrintLongHelp(w io.Writer) {
 			provider: providerPoller,
 			info: []string{
 				"Fans RPM",
-				"If cached is true, sysfs path is saved on startup and will be used until the end of lifecycle",
+				"If cache is true, sysfs files are found on startup and kept open until the end of lifecycle",
 				"Supports limiting fan RPMs shown, just in case the machine has too many fans to fit the bar",
 				"Fans can also be shown in `thermals`",
 			},
 			backends: "[poll] sysfs",
-			exampleConf: WithInterval[fans.Args]{
-				Interval: duration(time.Millisecond * 500),
+			exampleConf: config.WithInterval[fans.Args]{
+				Interval: config.Duration(time.Millisecond * 500),
 				Settings: fans.Args{
 					Cache: true,
+					Path:  fans.DefaultPath,
 				},
 			},
 		},
@@ -192,8 +202,8 @@ func PrintLongHelp(w io.Writer) {
 				volume.BackendPulseAudioSocket: "[watch] unix socket [dwmbar2 only]",
 				volume.BackendPipewireSocket:   "[watch] unix socket [dwmbar2 only]",
 			},
-			exampleConf: WithInterval[volume.Args]{
-				Interval: duration(time.Millisecond * 500),
+			exampleConf: config.WithInterval[volume.Args]{
+				Interval: config.Duration(time.Millisecond * 500),
 				Settings: volume.Args{
 					Backend: volume.BackendPulseAudioSocket,
 				},
@@ -213,8 +223,8 @@ func PrintLongHelp(w io.Writer) {
 				wifi.BackendNetworkManager: "[poll+watch] dbus",
 				wifi.BackendAuto:           "[poll+watch] dbus (depends on which implementation is selected)",
 			},
-			exampleConf: WithInterval[wifi.Args]{
-				Interval: duration(time.Second * 10),
+			exampleConf: config.WithInterval[wifi.Args]{
+				Interval: config.Duration(time.Second * 10),
 				Settings: wifi.Args{
 					Backend: wifi.BackendNetworkManager,
 				},
@@ -234,8 +244,8 @@ func PrintLongHelp(w io.Writer) {
 				dwmbar.KindTemperatures.String(): "[poll] sysfs",
 				dwmbar.KindFans.String():         "[poll] sysfs",
 			},
-			exampleConf: WithInterval[thermals.Args]{
-				Interval: duration(time.Second * 10),
+			exampleConf: config.WithInterval[thermals.Args]{
+				Interval: config.Duration(time.Second * 10),
 				Settings: thermals.Args{
 					Ordering: 1,
 				},

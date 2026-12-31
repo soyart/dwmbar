@@ -2,11 +2,12 @@ package main
 
 import (
 	"bytes"
-	"dwmbar"
-	"dwmbar/config"
 	"encoding/json"
 	"fmt"
 	"os"
+
+	"dwmbar"
+	"dwmbar/config"
 )
 
 func main() {
@@ -66,5 +67,5 @@ Default configuration is ~/.config/dwmbar/config.json, but it can be overridden 
 Below are some of the help info for each field.
 
 `)
-	config.PrintLongHelp(os.Stdout)
+	printFieldHelps(os.Stdout)
 }
