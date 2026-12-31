@@ -12,6 +12,37 @@ import (
 	"dwmbar/engine/v2"
 )
 
+// BenchmarkMergeGetters measures what merging itself costs: the getters do no work,
+// so impl=concurrent can only lose here. The difference is the price of its goroutines,
+// which slow getters have to win back. See BenchmarkThermals for real getters.
+func BenchmarkMergeGetters(b *testing.B) {
+	impls := []struct {
+		name  string
+		merge func(string, ...dwmbar.GetterKind) dwmbar.Getter
+	}{
+		{"sequential", dwmbar.MergeGetters},
+		{"concurrent", dwmbar.MergeGettersConcurrent},
+	}
+	for _, n := range []int{1, 2, 4, 8} {
+		getters := make([]dwmbar.GetterKind, n)
+		for i := range getters {
+			getters[i] = dwmbar.GetterKind{
+				Kind:   dwmbar.KindFans,
+				Getter: getterFakeFans([2]int{}, nil),
+			}
+		}
+		for _, impl := range impls {
+			b.Run(fmt.Sprintf("getters=%d/impl=%s", n, impl.name), func(b *testing.B) {
+				b.ReportAllocs()
+				g := impl.merge("|", getters...)
+				for b.Loop() {
+					g()
+				}
+			})
+		}
+	}
+}
+
 type fakeFans struct {
 	value [2]int
 }
