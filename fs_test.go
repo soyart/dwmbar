@@ -127,3 +127,18 @@ func TestFileReaderConcurrent(t *testing.T) {
 	}
 	wg.Wait()
 }
+
+func BenchmarkFileOpenReader(b *testing.B) {
+	const path = "./go.mod"
+	b.Run("os.ReadFile", func(b *testing.B) {
+		for b.Loop() {
+			os.ReadFile(path)
+		}
+	})
+	b.Run("FileOpenReader", func(b *testing.B) {
+		r := NewFileOpenReader(b.Context(), path)
+		for b.Loop() {
+			r.Read()
+		}
+	})
+}
