@@ -147,15 +147,18 @@ func PrintLongHelp(w io.Writer) {
 			info: []string{
 				"CPU temperature(s) in degree celsius",
 				"If cached is true, sysfs path is saved on startup and will be used until the end of lifecycle",
-				"Supports merging (averaging) values from multiple cores",
+				"Supports merging (averaging) values from multiple sensors",
+				"Config `patterns` is a list of globs of sensor files to read, e.g. `/sys/class/hwmon/hwmon*/temp*_input` for all sensors",
+				"If `patterns` is empty, only CPU sensors are read (AMD k10temp and Intel coretemp)",
 				"Temperatures can also be shown in `thermals`",
 			},
 			backends: "[poll] sysfs",
 			exampleConf: WithInterval[temperatures.Args]{
 				Interval: duration(time.Millisecond * 500),
 				Settings: temperatures.Args{
-					Cache: true,
-					Merge: false,
+					Cache:    true,
+					Merge:    false,
+					Patterns: temperatures.PatternsCPU(),
 				},
 			},
 		},
