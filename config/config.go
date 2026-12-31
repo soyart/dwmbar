@@ -12,8 +12,10 @@ import (
 	"dwmbar/battery"
 	"dwmbar/brightness"
 	"dwmbar/clock"
+	"dwmbar/engine/v2"
 	"dwmbar/fans"
 	"dwmbar/temperatures"
+	"dwmbar/thermals"
 	"dwmbar/volume"
 	"dwmbar/wifi"
 )
@@ -34,6 +36,8 @@ type Config struct {
 	Battery      WithInterval[battery.Args]      `json:"battery"`
 	Brightness   WithInterval[brightness.Args]   `json:"brightness"`
 	Wifi         WithInterval[wifi.Args]         `json:"wifi"`
+
+	Thermals *WithInterval[thermals.Args] `json:"thermals,omitempty"`
 }
 
 func (c Config) DisplayOrder() []dwmbar.Kind {
@@ -49,34 +53,160 @@ func New() (Config, error) {
 	if err != nil {
 		// Use default if no config is found
 		if errors.Is(err, os.ErrNotExist) {
-			return configDefault(), nil
+			return Default(), nil
 		}
 		// Other read errors are not tolerated
 		fmt.Fprintf(os.Stderr, "reading config file '%s': %s\n", configPath, err.Error())
 		return Config{}, err
 	}
-	// Use default if file is empty
-	if len(j) == 0 {
-		return configDefault(), nil
-	}
-
-	var conf Config
-	err = json.Unmarshal(j, &conf)
-	if err != nil {
-		conf = configDefault()
-		fmt.Fprintf(os.Stderr, "unmarshaling json file '%s': %s\n", configPath, err.Error())
-		fmt.Fprintf(os.Stderr, "using default config: %+v\n", conf)
-	}
-	return overrideEmpty(conf), nil
+	return NewFromJSON(j), nil
 }
 
 func NewFromJSON(j []byte) Config {
 	var conf Config
 	err := json.Unmarshal(j, &conf)
 	if err != nil {
-		return configDefault()
+		return Default()
 	}
 	return overrideEmpty(conf)
+}
+
+func Default() Config {
+	return Config{
+		Title:      usernameAtHost(),
+		AutoReload: duration(time.Second * 15),
+		Fields: func() []string {
+			all := dwmbar.KindsDefault()
+			return dwmbar.KindStrings(all[:])
+		}(),
+		Clock: WithInterval[clock.Args]{
+			Interval: duration(time.Millisecond * 400),
+			Settings: clock.Args{
+				// https://go.dev/src/time/format.go
+				Layout: clock.LayoutDefault,
+			},
+		},
+		Volume: WithInterval[volume.Args]{
+			Interval: duration(time.Second),
+			Settings: volume.Args{
+				Backend: volume.BackendPipewireSocket,
+			},
+		},
+		Fans: WithInterval[fans.Args]{
+			Interval: duration(time.Second),
+			Settings: fans.Args{
+				Cache: true,
+				Limit: 2,
+			},
+		},
+		Temperatures: WithInterval[temperatures.Args]{
+			Interval: duration(time.Second * 5),
+			Settings: temperatures.Args{
+				Cache: true,
+				Merge: true,
+			},
+		},
+		Battery: WithInterval[battery.Args]{
+			Interval: duration(time.Second * 5),
+			Settings: battery.Args{
+				Cache: true,
+			},
+		},
+		Brightness: WithInterval[brightness.Args]{
+			Interval: duration(time.Millisecond * 500),
+			Settings: brightness.Args{
+				Cache: true,
+			},
+		},
+		Wifi: WithInterval[wifi.Args]{
+			Interval: duration(time.Second * 10), // Heartbeat interval for signal fallback
+			Settings: wifi.Args{
+				Backend: wifi.BackendAuto,
+			},
+		},
+		Thermals: &WithInterval[thermals.Args]{
+			Interval: duration(time.Second * 3),
+			Settings: thermals.Args{
+				Ordering: thermals.OrderingTempsFirst,
+			},
+		},
+	}
+}
+
+func (c Config) Layout() engine.Layout {
+	return engine.Layout{
+		Title: c.Title,
+		Slots: c.Slots(),
+	}
+}
+
+func (c Config) Slots() []engine.Slot {
+	kinds := dwmbar.KindsFromStrings(c.Fields)
+	slots := make([]engine.Slot, len(c.Fields))
+	for i, cf := range c.Fields {
+		kind := kinds[i]
+		if kind.String() != cf {
+			panic("unexpected value " + cf)
+		}
+		slots[i] = engine.Slot{
+			Kind:     kind,
+			Provider: c.provider(kind),
+		}
+	}
+	return slots
+}
+
+func (c Config) provider(k dwmbar.Kind) engine.Provider {
+	switch k {
+	case dwmbar.KindVolume:
+		return volume.New(
+			c.Volume.IntervalDuration(),
+			c.Volume.Settings,
+		)
+	case dwmbar.KindWifi:
+		return wifi.New(
+			c.Wifi.IntervalDuration(),
+			c.Wifi.Settings,
+		)
+	case dwmbar.KindClock:
+		return clock.New(
+			c.Clock.IntervalDuration(),
+			c.Clock.Settings,
+		)
+	case dwmbar.KindBattery:
+		return battery.New(
+			c.Battery.IntervalDuration(),
+			c.Battery.Settings,
+		)
+	case dwmbar.KindBrightness:
+		return brightness.New(
+			c.Brightness.IntervalDuration(),
+			c.Brightness.Settings,
+		)
+	case dwmbar.KindTemperatures:
+		return temperatures.New(
+			c.Temperatures.IntervalDuration(),
+			c.Temperatures.Settings,
+		)
+	case dwmbar.KindFans:
+		return fans.New(
+			c.Fans.IntervalDuration(),
+			c.Fans.Settings,
+		)
+	case dwmbar.KindThermals:
+		if c.Thermals == nil {
+			return engine.ProviderError(errors.New("missing config"))
+		}
+		// Special config: thermals borrows others' config values
+		cfg := *c.Thermals
+		return thermals.New(
+			cfg.IntervalDuration(),
+			cfg.Settings,
+			c.Temperatures.Settings,
+			c.Fans.Settings,
+		)
+	}
+	return engine.ProviderError(fmt.Errorf("unexpected field name '%s'", k))
 }
 
 type WithInterval[T any] struct {
@@ -143,69 +273,13 @@ func overrideEmpty(conf Config) Config {
 		conf.Title = usernameAtHost()
 	}
 	if len(conf.Fields) == 0 {
-		all := dwmbar.Kinds()
+		all := dwmbar.KindsDefault()
 		conf.Fields = make([]string, len(all))
 		for i := range all {
 			conf.Fields[i] = all[i].String()
 		}
 	}
 	return conf
-}
-
-func configDefault() Config {
-	return Config{
-		Title:      usernameAtHost(),
-		AutoReload: duration(time.Second * 20),
-		Fields: func() []string {
-			all := dwmbar.Kinds()
-			return dwmbar.KindStrings(all[:])
-		}(),
-		Clock: WithInterval[clock.Args]{
-			Interval: duration(1 * time.Second),
-			Settings: clock.Args{
-				// https://go.dev/src/time/format.go
-				Layout: clock.LayoutDefault,
-			},
-		},
-		Volume: WithInterval[volume.Args]{
-			Interval: duration(1 * time.Second),
-			Settings: volume.Args{
-				Backend: volume.BackendPipewireSocket,
-			},
-		},
-		Fans: WithInterval[fans.Args]{
-			Interval: duration(1 * time.Second),
-			Settings: fans.Args{
-				Cache: true,
-				Limit: 2,
-			},
-		},
-		Temperatures: WithInterval[temperatures.Args]{
-			Interval: duration(5 * time.Second),
-			Settings: temperatures.Args{
-				Cache: true,
-				Merge: true,
-			},
-		},
-		Battery: WithInterval[battery.Args]{
-			Interval: duration(5 * time.Second),
-			Settings: battery.Args{
-				Cache: true,
-			},
-		},
-		Brightness: WithInterval[brightness.Args]{
-			Interval: duration(500 * time.Millisecond),
-			Settings: brightness.Args{
-				Cache: true,
-			},
-		},
-		Wifi: WithInterval[wifi.Args]{
-			Interval: duration(30 * time.Second), // Heartbeat interval for signal fallback
-			Settings: wifi.Args{
-				Backend: wifi.BackendAuto,
-			},
-		},
-	}
 }
 
 func usernameAtHost() string {

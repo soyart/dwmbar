@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 )
 
 // Kind is our enum for field types
@@ -17,6 +18,7 @@ const (
 	KindBattery
 	KindBrightness
 	KindTemperatures
+	KindThermals
 	KindWifi
 )
 
@@ -33,12 +35,29 @@ type Field struct {
 }
 
 // Kinds returns all supported Kinds in display order (matching bar.String)
-func Kinds() [7]Kind {
-	return [7]Kind{
+func Kinds() []Kind {
+	array := kinds()
+	return array[:]
+}
+
+func kinds() [8]Kind {
+	return [8]Kind{
 		KindVolume,
 		KindBrightness,
 		KindFans,
 		KindTemperatures,
+		KindWifi,
+		KindBattery,
+		KindClock,
+		KindThermals,
+	}
+}
+
+func KindsDefault() [6]Kind {
+	return [6]Kind{
+		KindVolume,
+		KindBrightness,
+		KindThermals,
 		KindWifi,
 		KindBattery,
 		KindClock,
@@ -58,9 +77,11 @@ func (k Kind) String() string {
 	case KindBrightness:
 		return "brightness"
 	case KindTemperatures:
-		return "temperature"
+		return "temperatures"
 	case KindWifi:
 		return "wifi"
+	case KindThermals:
+		return "thermals"
 	}
 	panic("uncaught kind=" + fmt.Sprintf("%d", k))
 }
@@ -86,6 +107,71 @@ func (f Field) String() string {
 
 func FieldText(k Kind, v fmt.Stringer, err error) string {
 	return Field{Kind: k, Value: v, Err: err}.String()
+}
+
+// Merge provides [fmt.Stringer] implementation that simply just appends Fields,
+// delimited by [Merge.Delim]
+type Merge struct {
+	Delim  string
+	Fields []Field
+}
+
+func (m Merge) String() string {
+	s := new(strings.Builder)
+	for i, f := range m.Fields {
+		if i != 0 {
+			s.WriteString(m.Delim)
+		}
+		s.WriteString(f.String())
+	}
+	return s.String()
+}
+
+// Getter is any simple function that returns a stringer.
+// The function is called at interval by [Poll].
+type Getter func() (fmt.Stringer, error)
+
+type GetterKind struct {
+	Kind
+	Getter
+}
+
+// MergeGetters returns a new Getter that calls
+// all of getters and return a [Merge] result.
+func MergeGetters(delim string, getters ...GetterKind) Getter {
+	return func() (fmt.Stringer, error) {
+		fields := make([]Field, len(getters))
+		for i := range getters {
+			v, err := getters[i].Getter()
+			fields[i] = Field{
+				Kind:  getters[i].Kind,
+				Value: v,
+				Err:   err,
+			}
+		}
+		return Merge{Delim: delim, Fields: fields}, nil
+	}
+}
+
+// MergeGettersConcurrent returns a new Getter that calls
+// all of getters concurrently and return a [Merge] result.
+func MergeGettersConcurrent(delim string, getters ...GetterKind) Getter {
+	return func() (fmt.Stringer, error) {
+		fields := make([]Field, len(getters))
+		var wg sync.WaitGroup
+		for i := range getters {
+			wg.Go(func() {
+				v, err := getters[i].Getter()
+				fields[i] = Field{
+					Kind:  getters[i].Kind,
+					Value: v,
+					Err:   err,
+				}
+			})
+		}
+		wg.Wait()
+		return Merge{Delim: delim, Fields: fields}, nil
+	}
 }
 
 func ReadFile(path string) string {

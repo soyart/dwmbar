@@ -7,23 +7,14 @@ package main
 import (
 	"bytes"
 	"context"
-	"fmt"
 	"os"
 	"os/signal"
 	"sync"
 	"syscall"
 	"time"
 
-	"dwmbar"
-	"dwmbar/battery"
-	"dwmbar/brightness"
-	"dwmbar/clock"
 	"dwmbar/config"
 	"dwmbar/engine/v2"
-	"dwmbar/fans"
-	"dwmbar/temperatures"
-	"dwmbar/volume"
-	"dwmbar/wifi"
 )
 
 func main() {
@@ -46,21 +37,6 @@ func run(ctx context.Context) {
 	wg.Wait()
 }
 
-func layout(c config.Config) engine.Layout {
-	displays := c.DisplayOrder()
-	slots := make([]engine.Slot, len(displays))
-	for i, k := range displays {
-		slots[i] = engine.Slot{
-			Kind:     k,
-			Provider: provider(k, c),
-		}
-	}
-	return engine.Layout{
-		Title: c.Title,
-		Slots: slots,
-	}
-}
-
 // watchConfig sends the first layout from the config file as it is now,
 // then a new layout whenever the file's bytes change, until ctx is done.
 // It closes layouts when it returns, which stops reloads in [engine.Run].
@@ -69,13 +45,13 @@ func watchConfig(ctx context.Context, layouts chan<- engine.Layout) {
 
 	configPath, err := config.Path()
 	if err != nil {
-		layouts <- layout(config.NewFromJSON(nil)) // defaults, and no reloads
+		layouts <- config.NewFromJSON(nil).Layout() // defaults, and no reloads
 		return
 	}
 
 	last, _ := os.ReadFile(configPath)
 	conf := config.NewFromJSON(last)
-	layouts <- layout(conf)
+	layouts <- conf.Layout()
 	if conf.AutoReload.Duration() == 0 {
 		return
 	}
@@ -105,50 +81,9 @@ func watchConfig(ctx context.Context, layouts chan<- engine.Layout) {
 		}
 		last = data
 		select {
-		case layouts <- layout(config.NewFromJSON(last)):
+		case layouts <- config.NewFromJSON(last).Layout():
 		case <-ctx.Done(): // Run has stopped reading
 			return
 		}
 	}
-}
-
-func provider(k dwmbar.Kind, c config.Config) engine.Provider {
-	switch k {
-	case dwmbar.KindVolume:
-		return volume.New(
-			c.Volume.IntervalDuration(),
-			c.Volume.Settings,
-		)
-	case dwmbar.KindWifi:
-		return wifi.New(
-			c.Wifi.IntervalDuration(),
-			c.Wifi.Settings,
-		)
-	case dwmbar.KindClock:
-		return clock.New(
-			c.Clock.IntervalDuration(),
-			c.Clock.Settings,
-		)
-	case dwmbar.KindFans:
-		return fans.New(
-			c.Fans.IntervalDuration(),
-			c.Fans.Settings,
-		)
-	case dwmbar.KindBattery:
-		return battery.New(
-			c.Battery.IntervalDuration(),
-			c.Battery.Settings,
-		)
-	case dwmbar.KindBrightness:
-		return brightness.New(
-			c.Brightness.IntervalDuration(),
-			c.Brightness.Settings,
-		)
-	case dwmbar.KindTemperatures:
-		return temperatures.New(
-			c.Temperatures.IntervalDuration(),
-			c.Temperatures.Settings,
-		)
-	}
-	panic("unknown provider: " + fmt.Sprintf("%d", k))
 }

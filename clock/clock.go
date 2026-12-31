@@ -4,10 +4,10 @@ import (
 	"fmt"
 	"time"
 
-	"dwmbar/engine/v1"
+	"dwmbar"
 )
 
-const LayoutDefault = "Monday, Jan 02 > 15:04"
+const LayoutDefault = "Mon, Jan 02 15:04"
 
 type clock struct {
 	now    time.Time
@@ -22,7 +22,7 @@ func (c clock) String() string {
 	return c.now.Format(c.layout)
 }
 
-func NewGetter(args Args) engine.Getter {
+func NewGetter(args Args) dwmbar.Getter {
 	layout := args.Layout
 	if layout == "" {
 		layout = LayoutDefault

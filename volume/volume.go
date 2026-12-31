@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	"dwmbar/engine/v1"
+	"dwmbar"
 
 	"github.com/godbus/dbus/v5"
 )
@@ -43,7 +43,7 @@ func (v volume) String() string {
 	return fmt.Sprintf("vol: %.0f%%", v.percent)
 }
 
-func NewGetter(args Args) engine.Getter {
+func NewGetter(args Args) dwmbar.Getter {
 	switch args.Backend {
 	case BackendPulseAudio:
 		return getVolumePulseDBusV2

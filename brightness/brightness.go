@@ -6,7 +6,6 @@ import (
 	"strconv"
 
 	"dwmbar"
-	"dwmbar/engine/v1"
 )
 
 type brightness struct {
@@ -22,7 +21,7 @@ func (b brightness) String() string {
 	return fmt.Sprintf("bright: %.0f%%", float64(b.value)/float64(b.max)*100.0)
 }
 
-func NewGetter(args Args) engine.Getter {
+func NewGetter(args Args) dwmbar.Getter {
 	const pattern = "/sys/class/backlight/*"
 	if args.Cache {
 		path := dwmbar.FindFirstMatch(pattern)

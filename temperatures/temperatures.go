@@ -7,11 +7,10 @@ import (
 	"strconv"
 
 	"dwmbar"
-	"dwmbar/engine/v1"
 )
 
 type temperature struct {
-	temps []int
+	cpus  []int
 	merge bool
 }
 
@@ -21,28 +20,28 @@ type Args struct {
 }
 
 func (f temperature) String() string {
-	if len(f.temps) == 0 {
-		panic("unexpected empty temperature paths")
+	if len(f.cpus) == 0 {
+		panic("unexpected empty cpu temperature paths")
 	}
 	if f.merge {
 		avg := float64(0)
-		for i := range f.temps {
-			avg += float64(f.temps[i])
+		for i := range f.cpus {
+			avg += float64(f.cpus[i])
 		}
-		avg /= float64(len(f.temps))
-		return fmt.Sprintf("temps(avg): %.2f°C", avg)
+		avg /= float64(len(f.cpus))
+		return fmt.Sprintf("temps(avg): %.1f°C", avg)
 	}
 
 	s := new(bytes.Buffer)
 	s.WriteString("temps:")
 	// Try to make it compact for multi-core machines
-	for i, temp := range f.temps {
+	for i, temp := range f.cpus {
 		fmt.Fprintf(s, " cpus[%d]:%d", i, temp)
 	}
 	return s.String()
 }
 
-func NewGetter(args Args) engine.Getter {
+func NewGetter(args Args) dwmbar.Getter {
 	const pattern = "/sys/class/hwmon/hwmon*/temp*_input"
 	if args.Cache {
 		paths := dwmbar.FindAllMatches(pattern)
@@ -74,5 +73,5 @@ func getTemperatures(paths []string, merge bool) (temperature, error) {
 			temps = append(temps, millidegrees/1000)
 		}
 	}
-	return temperature{temps: temps, merge: merge}, nil
+	return temperature{cpus: temps, merge: merge}, nil
 }
